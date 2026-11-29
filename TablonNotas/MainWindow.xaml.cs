@@ -1,12 +1,20 @@
 ﻿using System.Diagnostics;
 using System.Text.Json;
 using System.Windows;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Web.WebView2.Core;
+using TablonNotas.Datos;
+using TablonNotas.Servicios;
 
 namespace TablonNotas;
 
 public partial class MainWindow : Window
 {
+    private const string TablonInicial = "ideas-de-la-app";
+
+    private readonly NotaServicio _notas = new();
+    private readonly TablonServicio _tablones = new();
+
     public MainWindow()
     {
         InitializeComponent();
@@ -15,16 +23,32 @@ public partial class MainWindow : Window
 
     private async void MainWindow_Loaded(object sender, RoutedEventArgs e)
     {
-        await Navegador.EnsureCoreWebView2Async();
+        try
+        {
+            // Crea la base de datos, o la actualiza, si hace falta. Así la app funciona también
+            // en un ordenador donde nunca se ha ejecutado Update-Database.
+            await using (var db = new TablonContexto())
+            {
+                await db.Database.MigrateAsync();
+            }
 
-        // Hay que suscribirse ANTES de navegar, para no perder el primer mensaje (app.lista)
-        Navegador.CoreWebView2.WebMessageReceived += Navegador_MensajeRecibido;
+            await Navegador.EnsureCoreWebView2Async();
 
-        string carpetaWeb = System.IO.Path.Combine(AppContext.BaseDirectory, "wwwroot");
-        Navegador.CoreWebView2.SetVirtualHostNameToFolderMapping(
-            "app.local", carpetaWeb, CoreWebView2HostResourceAccessKind.Allow);
+            // Hay que suscribirse ANTES de navegar, para no perder el primer mensaje (app.lista)
+            Navegador.CoreWebView2.WebMessageReceived += Navegador_MensajeRecibido;
 
-        Navegador.CoreWebView2.Navigate("https://app.local/index.html");
+            string carpetaWeb = System.IO.Path.Combine(AppContext.BaseDirectory, "wwwroot");
+            Navegador.CoreWebView2.SetVirtualHostNameToFolderMapping(
+                "app.local", carpetaWeb, CoreWebView2HostResourceAccessKind.Allow);
+
+            Navegador.CoreWebView2.Navigate("https://app.local/index.html");
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"No se pudo iniciar la aplicación:\n\n{ex.Message}", "Tablón de notas",
+                MessageBoxButton.OK, MessageBoxImage.Error);
+            Close();
+        }
     }
 
     // ---------- C# -> JavaScript ----------
@@ -36,30 +60,26 @@ public partial class MainWindow : Window
         Debug.WriteLine($"[C# -> JS] {tipo}");
     }
 
-    // Datos de prueba: en la fase 5 vendrán de la base de datos SQLite
-    private static TablonCargado TablonDePrueba()
+    // Lee el tablón de la base de datos y se lo manda a la página
+    private async Task CargarTablonAsync(string tablonId)
     {
-        string ahora = DateTime.UtcNow.ToString("o");
-        return new TablonCargado("ideas-de-la-app", "Ideas de la app", new List<NotaDatos>
+        var tablon = await _tablones.ObtenerConNotasAsync(tablonId);
+        if (tablon is null)
         {
-            new("00000000-0000-0000-0000-000000000001", "ideas-de-la-app", 2, 2, 7, 7, "amarilla",
-                "Lista de la compra",
-                "<ul class=\"tareas\"><li>Leche</li><li>Pan integral</li><li>Huevos</li><li>Fruta de temporada</li><li>Café</li></ul>",
-                ahora),
-            new("00000000-0000-0000-0000-000000000002", "ideas-de-la-app", 10, 2, 7, 4, "azul",
-                "Recordatorio",
-                "<p>Llamar para pedir cita. Mañana a las 10:00.</p>",
-                ahora),
-            new("00000000-0000-0000-0000-000000000003", "ideas-de-la-app", 17, 2, 7, 7, "verde",
-                "Rutina de entreno",
-                "<p><b>Lunes</b><br>Pecho y tríceps</p><p><b>Martes</b><br>Pierna</p><p><b>Jueves</b><br>Espalda y bíceps</p>",
-                ahora),
-        });
+            EnviarAJs(TipoMensaje.Error, new ErrorPuente($"No existe el tablón \"{tablonId}\"."));
+            return;
+        }
+
+        var datos = new TablonCargado(
+            tablon.Id,
+            tablon.Nombre,
+            tablon.Notas.Select(n => n.ADatos()).ToList());
+        EnviarAJs(TipoMensaje.TablonCargar, datos);
     }
 
     // ---------- JavaScript -> C# ----------
     // Llega un mensaje de JavaScript: { "tipo": "...", "datos": { ... } }
-    private void Navegador_MensajeRecibido(object? sender, CoreWebView2WebMessageReceivedEventArgs e)
+    private async void Navegador_MensajeRecibido(object? sender, CoreWebView2WebMessageReceivedEventArgs e)
     {
         try
         {
@@ -70,20 +90,23 @@ public partial class MainWindow : Window
             {
                 case TipoMensaje.AppLista:
                     Debug.WriteLine("[JS -> C#] app.lista: la página está lista");
-                    EnviarAJs(TipoMensaje.TablonCargar, TablonDePrueba());
+                    await CargarTablonAsync(TablonInicial);
                     break;
 
                 case TipoMensaje.NotaGuardar:
                     var nota = mensaje.Datos.Deserialize<NotaDatos>(PuenteJson.Opciones);
                     if (nota is null) break;
+                    await _notas.GuardarAsync(nota);
                     Debug.WriteLine(
                         $"[JS -> C#] nota.guardar: \"{nota.Titulo}\" ({nota.Id}) " +
-                        $"col={nota.Col} fila={nota.Fila} tamaño={nota.Ancho}x{nota.Alto} color={nota.Color}");
+                        $"col={nota.Col} fila={nota.Fila} tamaño={nota.Ancho}x{nota.Alto} color={nota.Color} -> guardada");
                     break;
 
                 case TipoMensaje.NotaEliminar:
                     var eliminada = mensaje.Datos.Deserialize<NotaEliminada>(PuenteJson.Opciones);
-                    Debug.WriteLine($"[JS -> C#] nota.eliminar: {eliminada?.Id}");
+                    if (eliminada is null) break;
+                    await _notas.EliminarAsync(eliminada.Id);
+                    Debug.WriteLine($"[JS -> C#] nota.eliminar: {eliminada.Id} -> eliminada");
                     break;
 
                 default:
@@ -91,9 +114,10 @@ public partial class MainWindow : Window
                     break;
             }
         }
-        catch (JsonException ex)
+        catch (Exception ex)
         {
-            Debug.WriteLine($"[JS -> C#] mensaje no válido: {ex.Message}");
+            Debug.WriteLine($"[JS -> C#] error: {ex}");
+            EnviarAJs(TipoMensaje.Error, new ErrorPuente(ex.Message));
         }
     }
 }
