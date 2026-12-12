@@ -12,11 +12,13 @@ export function enviar(tipo, datos = {}) {
 }
 
 // ---------- C# -> JavaScript ----------
-const manejadores = new Map();
+const manejadores = new Map(); // tipo -> lista de funciones
 
-// Registra qué hacer cuando llega un mensaje de un tipo (por ejemplo "tablon.cargar")
+// Registra qué hacer cuando llega un mensaje de un tipo (por ejemplo "tablon.cargar").
+// Un mismo tipo puede tener varios manejadores: se ejecutan todos, en el orden en que se registraron.
 export function alRecibir(tipo, funcion) {
-  manejadores.set(tipo, funcion);
+  if (!manejadores.has(tipo)) manejadores.set(tipo, []);
+  manejadores.get(tipo).push(funcion);
 }
 
 // C# envía el mensaje con PostWebMessageAsJson, así que evento.data ya es un objeto { tipo, datos }
@@ -24,8 +26,8 @@ if (window.chrome && window.chrome.webview) {
   window.chrome.webview.addEventListener("message", (evento) => {
     const { tipo, datos } = evento.data;
     console.log("← C#", evento.data);
-    const manejador = manejadores.get(tipo);
-    if (manejador) manejador(datos);
+    const funciones = manejadores.get(tipo);
+    if (funciones) funciones.forEach((funcion) => funcion(datos));
     else console.warn("Mensaje de C# sin manejador:", tipo);
   });
 }

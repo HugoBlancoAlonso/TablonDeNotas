@@ -27,6 +27,23 @@ public record NotaEliminada(string Id);
 /// <summary>Datos de "tablon.cargar".</summary>
 public record TablonCargado(string TablonId, string Nombre, List<NotaDatos> Notas);
 
+// ---------- Tablones ----------
+
+/// <summary>Datos de "tablon.abrir" y "tablon.eliminar".</summary>
+public record IdTablon(string Id);
+
+/// <summary>Datos de "tablon.crear".</summary>
+public record TablonNuevo(string Nombre);
+
+/// <summary>Datos de "tablon.renombrar".</summary>
+public record TablonRenombrado(string Id, string Nombre);
+
+/// <summary>Un tablón en la lista de la barra lateral.</summary>
+public record TablonResumen(string Id, string Nombre, int Notas);
+
+/// <summary>Datos de "tablones.lista": todos los tablones y cuál está abierto.</summary>
+public record ListaTablones(List<TablonResumen> Tablones, string Activo);
+
 /// <summary>Datos de "error".</summary>
 public record ErrorPuente(string Mensaje);
 
@@ -37,9 +54,14 @@ public static class TipoMensaje
     public const string AppLista = "app.lista";
     public const string NotaGuardar = "nota.guardar";
     public const string NotaEliminar = "nota.eliminar";
+    public const string TablonAbrir = "tablon.abrir";
+    public const string TablonCrear = "tablon.crear";
+    public const string TablonRenombrar = "tablon.renombrar";
+    public const string TablonEliminar = "tablon.eliminar";
 
     // C# -> JavaScript
     public const string TablonCargar = "tablon.cargar";
+    public const string TablonesLista = "tablones.lista";
     public const string Error = "error";
 }
 

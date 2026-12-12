@@ -16,6 +16,16 @@ public class TablonServicio
         return await db.Tablones.AsNoTracking().OrderBy(t => t.Creado).ToListAsync();
     }
 
+    /// <summary>La lista de tablones para la barra lateral, con el número de notas de cada uno.</summary>
+    public async Task<List<TablonResumen>> ResumenesAsync()
+    {
+        await using var db = new TablonContexto();
+        return await db.Tablones.AsNoTracking()
+            .OrderBy(t => t.Creado)
+            .Select(t => new TablonResumen(t.Id, t.Nombre, t.Notas.Count()))
+            .ToListAsync();
+    }
+
     /// <summary>Un tablón con todas sus notas, o null si no existe.</summary>
     public async Task<Tablon?> ObtenerConNotasAsync(string id)
     {
@@ -67,6 +77,10 @@ public class TablonServicio
         await using var db = new TablonContexto();
         var tablon = await db.Tablones.FindAsync(id);
         if (tablon is null) return;
+
+        // Tiene que quedar siempre al menos un tablón
+        if (await db.Tablones.CountAsync() <= 1)
+            throw new InvalidOperationException("No se puede eliminar el último tablón.");
 
         db.Tablones.Remove(tablon);
         await db.SaveChangesAsync();

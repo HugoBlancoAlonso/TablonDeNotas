@@ -124,6 +124,7 @@ const botonesVista = document.querySelectorAll(".vista");
 botonesVista.forEach((boton) => {
   boton.addEventListener("click", () => {
     tablon.dataset.vista = boton.dataset.vista;
+    ajustarAlAncho();
     botonesVista.forEach((b) => b.setAttribute("aria-pressed", String(b === boton)));
   });
 });
@@ -150,6 +151,7 @@ export function datosCompletos(nota) {
   const clase = COLORES.find((c) => nota.classList.contains(c)) || COLORES[0];
   return {
     ...datosNota(nota),
+    col: nota.dataset.colIdeal ? Number(nota.dataset.colIdeal) : numero(nota, "--col"), // la posición real, no la ajustada
     tablonId: tablon.dataset.id || "ideas-de-la-app",
     color: clase.replace("nota--", ""),
     titulo: nota.querySelector(".nota-titulo").textContent,
@@ -249,6 +251,7 @@ function terminarArrastre(evento) {
 
   // Si se cancela el gesto (pointercancel), la nota vuelve a su sitio
   if (evento.type === "pointerup" && destino) {
+    delete nota.dataset.colIdeal; // ya no hay posición "ideal": manda la que ha elegido el usuario
     nota.style.setProperty("--col", destino.col);
     nota.style.setProperty("--fila", destino.fila);
     notaMovida(nota);
@@ -366,6 +369,7 @@ function terminarRedimension(evento) {
   const nuevos = datosNota(nota);
   if (nuevos.col !== datos.col || nuevos.fila !== datos.fila ||
       nuevos.ancho !== datos.ancho || nuevos.alto !== datos.alto) {
+    delete nota.dataset.colIdeal; // ya no hay posición "ideal"
     notaRedimensionada(nota);
     actualizarContador();
   }
@@ -444,5 +448,25 @@ export function cargarTablon(datos) {
   document.querySelector(".titulo").textContent = datos.nombre;
   tablon.querySelectorAll(".nota").forEach((nota) => nota.remove());
   datos.notas.forEach(dibujarNota);
+  ajustarAlAncho();
   actualizarContador();
 }
+
+// ---------- Mantener las notas dentro del ancho visible ----------
+// Si la ventana es más estrecha que cuando se colocó una nota (o la barra lateral está abierta),
+// la nota se acerca al borde derecho para no salirse y no hace falta una barra de desplazamiento horizontal.
+// Su posición original se recuerda (data-col-ideal) y se recupera al ensanchar la ventana.
+function ajustarAlAncho() {
+  if (arrastre || redimension || tablon.dataset.vista === "lista") return;
+  const columnas = Math.floor(tablon.clientWidth / tamanoCelda());
+  tablon.querySelectorAll(".nota").forEach((nota) => {
+    const actual = numero(nota, "--col");
+    const ideal = nota.dataset.colIdeal ? Number(nota.dataset.colIdeal) : actual;
+    const ancho = numero(nota, "--ancho");
+    const col = Math.max(1, Math.min(ideal, columnas - ancho + 1));
+    if (col !== actual) nota.style.setProperty("--col", col);
+    if (col !== ideal) nota.dataset.colIdeal = ideal;
+    else delete nota.dataset.colIdeal;
+  });
+}
+new ResizeObserver(ajustarAlAncho).observe(tablon);

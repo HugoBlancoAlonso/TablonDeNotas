@@ -1,6 +1,7 @@
-// Punto de entrada de la app: carga el tablón y el editor de notas y se conecta con C#.
+// Punto de entrada de la app: carga el tablón, la barra lateral y el editor de notas y se conecta con C#.
 import { cargarTablon } from "./tablon.js";
 import "./editor/editor.js";
+import "./barra.js";
 import { enviar, alRecibir } from "./puente.js";
 
 console.log("Tablón de notas cargado");

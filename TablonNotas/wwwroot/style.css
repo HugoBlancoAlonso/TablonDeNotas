@@ -99,8 +99,9 @@ body {
 /* ---------- Estructura general ---------- */
 .app {
   display: grid;
-  grid-template-columns: var(--ancho-barra) 1fr;
+  grid-template-columns: auto 1fr; /* la barra mide --ancho-barra; oculta, su margen negativo la deja en 0 */
   height: 100vh;
+  overflow: hidden;
 }
 
 /* ---------- Barra lateral ---------- */
@@ -202,7 +203,8 @@ body {
   display: grid;
   grid-template-columns: repeat(auto-fill, var(--celda));
   grid-auto-rows: var(--celda);
-  overflow: auto;
+  overflow-x: hidden; /* sin barra horizontal: las notas se mantienen dentro del ancho visible (ver tablon.js) */
+  overflow-y: auto;
   background-size: var(--celda) var(--celda);
   background-image: radial-gradient(var(--punto) 1px, transparent 1px); /* puntos por defecto */
 }
@@ -359,4 +361,122 @@ body {
   border: solid var(--acento-texto);
   border-width: 0 2px 2px 0;
   transform: rotate(45deg);
+}
+
+/* ---------- Lista de tablones (barra lateral) ---------- */
+.tablon-item {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  border-radius: var(--radio-control);
+}
+.tablon-item:hover { background: var(--activo); }
+.tablon-nombre {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tablon-item .enlace:hover { background: none; }
+.tablon-item .enlace[aria-current="page"] { background: var(--activo); }
+
+.tablon-accion {
+  display: grid;
+  place-items: center;
+  flex: none;
+  min-width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--suave);
+  font: 12px/1 var(--fuente);
+  cursor: pointer;
+  opacity: 0;
+}
+.tablon-item:hover .tablon-accion,
+.tablon-item:focus-within .tablon-accion { opacity: 1; }
+.tablon-accion:hover { background: var(--borde); color: var(--texto); }
+.tablon-accion.peligro:hover { color: var(--peligro); }
+.tablon-accion.confirmando {
+  padding: 0 8px;
+  background: var(--peligro);
+  color: #fff;
+  font-weight: 600;
+  opacity: 1;
+}
+.tablon-accion:disabled { opacity: 0.3 !important; cursor: not-allowed; }
+.tablon-accion svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.tablon-accion:focus-visible { outline: 2px solid var(--acento); outline-offset: 1px; }
+
+.tablon-campo {
+  width: 100%;
+  padding: 6px 10px;
+  border: 1px solid var(--acento);
+  border-radius: var(--radio-control);
+  background: var(--campo);
+  color: var(--texto);
+  font: inherit;
+}
+.tablon-campo:focus-visible { outline: none; }
+
+/* ---------- Avisos breves ---------- */
+.aviso {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  z-index: 1000;
+  max-width: min(90vw, 480px);
+  padding: 10px 16px;
+  border-radius: var(--radio-control);
+  background: var(--texto);
+  color: var(--fondo);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+  transform: translateX(-50%);
+}
+
+/* ---------- Mostrar y ocultar la barra lateral ---------- */
+.barra {
+  width: var(--ancho-barra);
+  transition: margin-left 0.2s ease;
+}
+.app[data-barra="oculta"] .barra { margin-left: calc(var(--ancho-barra) * -1); }
+/* Al arrancar no se anima: la clase "listo" se pone cuando ya se ha pintado la primera vez */
+.app:not(.listo) .barra { transition: none; }
+@media (prefers-reduced-motion: reduce) { .barra { transition: none; } }
+
+.cabecera-titulo { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.btn-barra {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--borde);
+  border-radius: var(--radio-control);
+  background: var(--campo);
+  color: var(--suave);
+  cursor: pointer;
+}
+.btn-barra:hover { color: var(--texto); background: var(--activo); }
+.btn-barra:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
+.btn-barra svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
