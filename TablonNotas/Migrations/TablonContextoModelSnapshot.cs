@@ -28,12 +28,18 @@ namespace TablonNotas.Migrations
                     b.Property<int>("Ancho")
                         .HasColumnType("INTEGER");
 
+                    b.Property<DateTime>("CambioEstado")
+                        .HasColumnType("TEXT");
+
                     b.Property<int>("Col")
                         .HasColumnType("INTEGER");
 
                     b.Property<string>("Color")
                         .IsRequired()
                         .HasColumnType("TEXT");
+
+                    b.Property<int>("Estado")
+                        .HasColumnType("INTEGER");
 
                     b.Property<int>("Fila")
                         .HasColumnType("INTEGER");

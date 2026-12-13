@@ -1,6 +1,8 @@
 // Barra lateral: lista de tablones. Crear, renombrar, borrar y cambiar de tablón.
 // Los tablones viven en C#: aquí solo se pintan y se avisa de lo que el usuario pide.
 import { enviar, alRecibir } from "./puente.js";
+import { mostrarAviso } from "./aviso.js";
+import { abrirVista, cerrarVista, vistaActual } from "./vistas.js";
 
 const lista = document.getElementById("lista-tablones");
 const botonNuevo = document.getElementById("btn-nuevo-tablon");
@@ -11,16 +13,6 @@ let activo = "";   // id del tablón abierto
 
 const ICONO_LAPIZ = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13l.5-2.5L11 3l2 2-7.5 7.5L3 13zM9.5 4.5l2 2"/></svg>';
 const ICONO_PAPELERA = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.5 8.5h6l.5-8.5M7 7v4M9 7v4"/></svg>';
-
-// ---------- Avisos breves (por ejemplo, cuando C# da un error) ----------
-export function mostrarAviso(texto) {
-  const aviso = document.createElement("div");
-  aviso.className = "aviso";
-  aviso.setAttribute("role", "status");
-  aviso.textContent = texto;
-  document.body.appendChild(aviso);
-  setTimeout(() => aviso.remove(), 4000);
-}
 
 // ---------- Pintar la lista ----------
 function botonAccion(etiqueta, icono, alHacerClic) {
@@ -44,9 +36,9 @@ function crearItem(tablon) {
   abrir.className = "enlace tablon-nombre";
   abrir.textContent = tablon.nombre;
   abrir.title = tablon.nombre;
-  if (tablon.id === activo) abrir.setAttribute("aria-current", "page");
+  if (tablon.id === activo && !vistaActual()) abrir.setAttribute("aria-current", "page");
   abrir.addEventListener("click", () => {
-    if (tablon.id !== activo) enviar("tablon.abrir", { id: tablon.id });
+    if (tablon.id !== activo || vistaActual()) enviar("tablon.abrir", { id: tablon.id }); // desde Archivo o Papelera, vuelve al tablón
   });
 
   const editar = botonAccion("Renombrar " + tablon.nombre, ICONO_LAPIZ, () => renombrar(fila, tablon));
@@ -67,11 +59,17 @@ function pintar() {
 
 // Solo cambia cuál está marcado, sin repintar (no interrumpe un cambio de nombre en curso)
 function marcarActivo() {
+  const vista = vistaActual();
   lista.querySelectorAll(".tablon-item").forEach((fila) => {
     const boton = fila.querySelector(".tablon-nombre");
     if (!boton) return;
-    if (fila.dataset.id === activo) boton.setAttribute("aria-current", "page");
+    if (!vista && fila.dataset.id === activo) boton.setAttribute("aria-current", "page");
     else boton.removeAttribute("aria-current");
+  });
+  // Los enlaces de Archivo y Papelera
+  document.querySelectorAll("[data-ver]").forEach((enlace) => {
+    if (enlace.dataset.ver === vista) enlace.setAttribute("aria-current", "page");
+    else enlace.removeAttribute("aria-current");
   });
 }
 
@@ -171,11 +169,12 @@ alRecibir("tablones.lista", (datos) => {
   pintar();
   // Si se ha renombrado el tablón abierto, el título de arriba se actualiza
   const abierto = tablones.find((t) => t.id === activo);
-  if (abierto) titulo.textContent = abierto.nombre;
+  if (abierto && !vistaActual()) titulo.textContent = abierto.nombre;
 });
 
 alRecibir("tablon.cargar", (datos) => {
   activo = datos.tablonId;
+  cerrarVista(); // si estaba abierto Archivo o Papelera, se vuelve al tablón
   marcarActivo();
 });
 
@@ -225,3 +224,9 @@ document.addEventListener("keydown", (evento) => {
 ponerBarra(leerPreferenciaBarra());
 // Las animaciones se activan después del primer pintado, para que al arrancar no se vea cómo se cierra
 requestAnimationFrame(() => requestAnimationFrame(() => app.classList.add("listo")));
+
+// ---------- Archivo y papelera ----------
+document.querySelectorAll("[data-ver]").forEach((enlace) =>
+  enlace.addEventListener("click", () => abrirVista(enlace.dataset.ver))
+);
+document.addEventListener("vistacambiada", marcarActivo);

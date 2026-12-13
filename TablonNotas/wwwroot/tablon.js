@@ -395,7 +395,7 @@ document.querySelectorAll(".nota").forEach(normalizarNota);
 
 // ---------- Notas que envía C# (mensaje "tablon.cargar") ----------
 // Convierte la fecha ISO que guarda C# en el texto que se ve en la nota
-function etiquetaFecha(iso) {
+export function etiquetaFecha(iso) {
   if (!iso) return "";
   const fecha = new Date(iso);
   const hoy = new Date();
@@ -458,6 +458,7 @@ export function cargarTablon(datos) {
 // Su posición original se recuerda (data-col-ideal) y se recupera al ensanchar la ventana.
 function ajustarAlAncho() {
   if (arrastre || redimension || tablon.dataset.vista === "lista") return;
+  if (tablon.clientWidth === 0) return; // el tablón está oculto (Archivo o Papelera)
   const columnas = Math.floor(tablon.clientWidth / tamanoCelda());
   tablon.querySelectorAll(".nota").forEach((nota) => {
     const actual = numero(nota, "--col");
@@ -470,3 +471,12 @@ function ajustarAlAncho() {
   });
 }
 new ResizeObserver(ajustarAlAncho).observe(tablon);
+
+// Una nota que vuelve al tablón (por ejemplo, con "Deshacer") se dibuja de nuevo si es del tablón abierto
+export function restaurarNota(datos) {
+  if (datos.tablonId !== tablon.dataset.id) return;
+  if (tablon.querySelector('.nota[data-id="' + CSS.escape(datos.id) + '"]')) return;
+  dibujarNota(datos);
+  ajustarAlAncho();
+  actualizarContador();
+}

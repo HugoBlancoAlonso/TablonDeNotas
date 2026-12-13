@@ -26,6 +26,8 @@
 					<a class="enlace" href="#">Todos los tablones</a>
 					<a class="enlace" href="#">Recordatorios</a>
 					<a class="enlace" href="#">Calendario</a>
+					<button class="enlace" type="button" data-ver="archivo">Archivo</button>
+					<button class="enlace" type="button" data-ver="papelera">Papelera</button>
 
 					<p class="seccion">Favoritos</p>
 					<a class="enlace" href="#">Diario</a>
@@ -80,6 +82,12 @@
 				<!-- Cada nota guarda su posición y tamaño en celdas con variables CSS -->
 				<section class="tablon" data-id="ideas-de-la-app" aria-label="Tablón">
 					<!-- Las notas las envía C# con el mensaje "tablon.cargar" -->
+				</section>
+
+				<!-- Archivo y Papelera: lista de notas que no están en ningún tablón (ver vistas.js) -->
+				<section class="vista-lista" id="vista-lista" aria-live="polite">
+					<div class="vista-lista-barra" id="vista-lista-barra"></div>
+					<div id="vista-lista-cuerpo"></div>
 				</section>
 			</main>
 

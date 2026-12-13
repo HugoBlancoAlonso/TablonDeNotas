@@ -26,4 +26,13 @@ public class Nota
 
     /// <summary>Última modificación, siempre en UTC. La pone C# al guardar.</summary>
     public DateTime Modificada { get; set; } = DateTime.UtcNow;
+
+    /// <summary>Dónde está la nota: en su tablón, archivada o en la papelera.</summary>
+    public EstadoNota Estado { get; set; } = EstadoNota.Activa;
+
+    /// <summary>
+    /// Cuándo cambió por última vez de estado (por ejemplo, cuándo se envió a la papelera).
+    /// Sirve para saber cuándo toca borrarla definitivamente. Siempre en UTC.
+    /// </summary>
+    public DateTime CambioEstado { get; set; } = DateTime.UtcNow;
 }

@@ -1,7 +1,8 @@
 // Editor de notas: ventana que se abre al hacer clic en una nota.
 // El marcado está en editor.html y los estilos en editor.css.
-import { tablon, COLORES, datosNota, datosCompletos, actualizarContador, normalizarNota, estado } from "../tablon.js";
+import { tablon, COLORES, datosCompletos, actualizarContador, normalizarNota, estado } from "../tablon.js";
 import { enviar } from "../puente.js";
+import { mostrarAviso } from "../aviso.js";
 
 // El marcado de la ventana se carga una vez y se añade a la página
 const respuesta = await fetch(new URL("editor.html", import.meta.url));
@@ -30,9 +31,6 @@ function horaActual() {
 // Avisan a C# para que guarde los cambios
 function notaEditada(nota) {
   enviar("nota.guardar", datosCompletos(nota));
-}
-function notaEliminada(datos) {
-  enviar("nota.eliminar", { id: datos.id });
 }
 
 // --- Abrir con un clic (si no venimos de arrastrar o redimensionar) ---
@@ -134,20 +132,20 @@ function restablecerEliminar() {
   botonEliminar.dataset.confirmar = "";
 }
 
-botonEliminar.addEventListener("click", () => {
-  if (!botonEliminar.dataset.confirmar) { // primer clic: pide confirmación
-    botonEliminar.dataset.confirmar = "si";
-    botonEliminar.textContent = "¿Seguro? Pulsa otra vez";
-    temporizadorEliminar = setTimeout(restablecerEliminar, 3000);
-    return;
-  }
+// Eliminar y archivar no borran la nota: la sacan del tablón. Se puede recuperar con "Deshacer"
+// (unos segundos) o desde la Papelera y el Archivo de la barra lateral.
+function sacarNota(tipo, texto) {
   const nota = notaEnEdicion;
-  const datos = datosNota(nota);
+  if (!nota) return;
+  const id = nota.dataset.id;
   editor.close();
   nota.remove();
   actualizarContador();
-  notaEliminada(datos);
-});
+  enviar(tipo, { id });
+  mostrarAviso(texto, { etiqueta: "Deshacer", hacer: () => enviar("nota.restaurar", { id }) }, 8000);
+}
+botonEliminar.addEventListener("click", () => sacarNota("nota.papelera", "Nota movida a la papelera"));
+document.getElementById("editor-archivar").addEventListener("click", () => sacarNota("nota.archivar", "Nota archivada"));
 
 document.getElementById("editor-aceptar").addEventListener("click", guardarNota);
 document.getElementById("editor-cancelar").addEventListener("click", () => editor.close());

@@ -21,8 +21,20 @@ public record NotaDatos(
     string Html,       // contenido de la nota con su formato
     string? Modificada = null);  // fecha ISO 8601; la pone C# al guardar
 
-/// <summary>Datos de "nota.eliminar".</summary>
-public record NotaEliminada(string Id);
+/// <summary>
+/// Datos de "nota.papelera", "nota.archivar", "nota.restaurar" y "nota.eliminar".
+/// Vista indica desde qué lista se pidió ("archivo" o "papelera"); es null si se pidió desde el tablón.
+/// </summary>
+public record AccionNota(string Id, string? Vista = null);
+
+/// <summary>Datos de "lista.pedir": qué lista quiere ver la página ("archivo" o "papelera").</summary>
+public record PedirLista(string Vista);
+
+/// <summary>Una nota en la lista de archivo o de papelera.</summary>
+public record NotaEnLista(NotaDatos Nota, string TablonNombre, string CambioEstado);
+
+/// <summary>Datos de "lista.notas".</summary>
+public record ListaNotas(string Vista, List<NotaEnLista> Notas);
 
 /// <summary>Datos de "tablon.cargar".</summary>
 public record TablonCargado(string TablonId, string Nombre, List<NotaDatos> Notas);
@@ -53,7 +65,12 @@ public static class TipoMensaje
     // JavaScript -> C#
     public const string AppLista = "app.lista";
     public const string NotaGuardar = "nota.guardar";
-    public const string NotaEliminar = "nota.eliminar";
+    public const string NotaPapelera = "nota.papelera";    // enviar a la papelera
+    public const string NotaArchivar = "nota.archivar";
+    public const string NotaRestaurar = "nota.restaurar";  // devolver al tablón desde la papelera o el archivo
+    public const string NotaEliminar = "nota.eliminar";    // borrar para siempre (solo desde la papelera)
+    public const string PapeleraVaciar = "papelera.vaciar";
+    public const string ListaPedir = "lista.pedir";
     public const string TablonAbrir = "tablon.abrir";
     public const string TablonCrear = "tablon.crear";
     public const string TablonRenombrar = "tablon.renombrar";
@@ -62,6 +79,8 @@ public static class TipoMensaje
     // C# -> JavaScript
     public const string TablonCargar = "tablon.cargar";
     public const string TablonesLista = "tablones.lista";
+    public const string ListaNotas = "lista.notas";
+    public const string NotaRestaurada = "nota.restaurada";
     public const string Error = "error";
 }
 

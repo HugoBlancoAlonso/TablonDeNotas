@@ -22,7 +22,7 @@ public class TablonServicio
         await using var db = new TablonContexto();
         return await db.Tablones.AsNoTracking()
             .OrderBy(t => t.Creado)
-            .Select(t => new TablonResumen(t.Id, t.Nombre, t.Notas.Count()))
+            .Select(t => new TablonResumen(t.Id, t.Nombre, t.Notas.Count(n => n.Estado == EstadoNota.Activa)))
             .ToListAsync();
     }
 
@@ -31,7 +31,7 @@ public class TablonServicio
     {
         await using var db = new TablonContexto();
         return await db.Tablones.AsNoTracking()
-            .Include(t => t.Notas)
+            .Include(t => t.Notas.Where(n => n.Estado == EstadoNota.Activa)) // las archivadas y las de la papelera no salen en el tablón
             .FirstOrDefaultAsync(t => t.Id == id);
     }
 

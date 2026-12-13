@@ -146,5 +146,6 @@
 .btn-aceptar { background: var(--nota-texto); color: var(--color, var(--campo)); }
 .btn-cancelar { background: none; border-color: var(--nota-borde-color) !important; color: var(--nota-texto); }
 .btn-eliminar { background: var(--peligro); color: #fff; }
+.btn-archivar { background: none; border-color: var(--nota-borde-color) !important; color: var(--nota-texto); }
 .editor-pie button:hover { filter: brightness(1.1); }
 .editor-pie :focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }

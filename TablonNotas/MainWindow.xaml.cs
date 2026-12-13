@@ -10,6 +10,9 @@ namespace TablonNotas;
 
 public partial class MainWindow : Window
 {
+    // Las notas de la papelera se borran para siempre pasado este tiempo
+    private const int DiasEnPapelera = 30;
+
     private readonly NotaServicio _notas = new();
     private readonly TablonServicio _tablones = new();
 
@@ -32,6 +35,9 @@ public partial class MainWindow : Window
             {
                 await db.Database.MigrateAsync();
             }
+
+            // Limpia la papelera: se borran las notas que llevan en ella más de 30 días
+            await _notas.PurgarPapeleraAsync(DiasEnPapelera);
 
             await Navegador.EnsureCoreWebView2Async();
 
@@ -96,6 +102,20 @@ public partial class MainWindow : Window
         return nuevo.Id;
     }
 
+    // "archivo" y "papelera" son los nombres de las dos listas que ve la página
+    private static EstadoNota EstadoDeVista(string vista) => vista switch
+    {
+        "archivo" => EstadoNota.Archivada,
+        "papelera" => EstadoNota.EnPapelera,
+        _ => throw new ArgumentException($"Lista desconocida: \"{vista}\"."),
+    };
+
+    private async Task EnviarListaNotasAsync(string vista)
+    {
+        var notas = await _notas.ListarAsync(EstadoDeVista(vista));
+        EnviarAJs(TipoMensaje.ListaNotas, new ListaNotas(vista, notas));
+    }
+
     // ---------- JavaScript -> C# ----------
     // Llega un mensaje de JavaScript: { "tipo": "...", "datos": { ... } }
     private async void Navegador_MensajeRecibido(object? sender, CoreWebView2WebMessageReceivedEventArgs e)
@@ -112,6 +132,7 @@ public partial class MainWindow : Window
                     await AbrirTablonAsync(await TablonInicialAsync());
                     break;
 
+                // ----- Notas -----
                 case TipoMensaje.NotaGuardar:
                     {
                         var nota = mensaje.Datos.Deserialize<NotaDatos>(PuenteJson.Opciones);
@@ -123,15 +144,64 @@ public partial class MainWindow : Window
                         break;
                     }
 
-                case TipoMensaje.NotaEliminar:
+                case TipoMensaje.NotaPapelera:
                     {
-                        var eliminada = mensaje.Datos.Deserialize<NotaEliminada>(PuenteJson.Opciones);
-                        if (eliminada is null) break;
-                        await _notas.EliminarAsync(eliminada.Id);
-                        Debug.WriteLine($"[JS -> C#] nota.eliminar: {eliminada.Id} -> eliminada");
+                        var datos = mensaje.Datos.Deserialize<AccionNota>(PuenteJson.Opciones);
+                        if (datos is null) break;
+                        await _notas.CambiarEstadoAsync(datos.Id, EstadoNota.EnPapelera);
+                        Debug.WriteLine($"[JS -> C#] nota.papelera: {datos.Id} -> en la papelera");
                         break;
                     }
 
+                case TipoMensaje.NotaArchivar:
+                    {
+                        var datos = mensaje.Datos.Deserialize<AccionNota>(PuenteJson.Opciones);
+                        if (datos is null) break;
+                        await _notas.CambiarEstadoAsync(datos.Id, EstadoNota.Archivada);
+                        Debug.WriteLine($"[JS -> C#] nota.archivar: {datos.Id} -> archivada");
+                        break;
+                    }
+
+                case TipoMensaje.NotaRestaurar:
+                    {
+                        var datos = mensaje.Datos.Deserialize<AccionNota>(PuenteJson.Opciones);
+                        if (datos is null) break;
+                        var restaurada = await _notas.CambiarEstadoAsync(datos.Id, EstadoNota.Activa);
+                        Debug.WriteLine($"[JS -> C#] nota.restaurar: {datos.Id} -> en su tablón");
+
+                        // Desde una lista (archivo o papelera) se refresca esa lista;
+                        // desde el botón "Deshacer" del tablón, la nota vuelve a dibujarse en él
+                        if (datos.Vista is not null) await EnviarListaNotasAsync(datos.Vista);
+                        else EnviarAJs(TipoMensaje.NotaRestaurada, restaurada.ADatos());
+                        break;
+                    }
+
+                case TipoMensaje.NotaEliminar:
+                    {
+                        var datos = mensaje.Datos.Deserialize<AccionNota>(PuenteJson.Opciones);
+                        if (datos is null) break;
+                        await _notas.EliminarAsync(datos.Id);
+                        Debug.WriteLine($"[JS -> C#] nota.eliminar: {datos.Id} -> eliminada para siempre");
+                        if (datos.Vista is not null) await EnviarListaNotasAsync(datos.Vista);
+                        break;
+                    }
+
+                case TipoMensaje.PapeleraVaciar:
+                    await _notas.VaciarPapeleraAsync();
+                    Debug.WriteLine("[JS -> C#] papelera.vaciar -> papelera vacía");
+                    await EnviarListaNotasAsync("papelera");
+                    break;
+
+                case TipoMensaje.ListaPedir:
+                    {
+                        var datos = mensaje.Datos.Deserialize<PedirLista>(PuenteJson.Opciones);
+                        if (datos is null) break;
+                        Debug.WriteLine($"[JS -> C#] lista.pedir: {datos.Vista}");
+                        await EnviarListaNotasAsync(datos.Vista);
+                        break;
+                    }
+
+                // ----- Tablones -----
                 case TipoMensaje.TablonAbrir:
                     {
                         var datos = mensaje.Datos.Deserialize<IdTablon>(PuenteJson.Opciones);

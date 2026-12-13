@@ -99,6 +99,7 @@ body {
 /* ---------- Estructura general ---------- */
 .app {
   display: grid;
+  grid-template-rows: minmax(0, 1fr); /* la fila no crece con el contenido: mide lo que la ventana */
   grid-template-columns: auto 1fr; /* la barra mide --ancho-barra; oculta, su margen negativo la deja en 0 */
   height: 100vh;
   overflow: hidden;
@@ -112,7 +113,7 @@ body {
   padding: 16px 12px;
   background: var(--barra);
   border-right: 1px solid var(--borde);
-  overflow-y: auto;
+  overflow: hidden;
 }
 
 .barra-cabecera { display: grid; gap: 12px; padding: 0 4px; }
@@ -152,7 +153,7 @@ body {
   font: 11px var(--fuente);
 }
 
-.barra-nav { display: flex; flex-direction: column; gap: 2px; flex: 1; }
+.barra-nav { display: flex; flex-direction: column; gap: 2px; flex: 1; min-height: 0; overflow-y: auto; }
 
 .seccion {
   margin: 14px 8px 4px;
@@ -191,7 +192,7 @@ body {
 }
 
 /* ---------- Área principal ---------- */
-.principal { display: flex; flex-direction: column; min-width: 0; }
+.principal { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 
 
 .titulo { margin: 0; font-size: var(--tam-titulo); font-weight: 700; }
@@ -480,3 +481,65 @@ body {
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+
+/* ---------- Avisos con botón ("Deshacer") ---------- */
+.aviso { display: flex; align-items: center; gap: 14px; }
+.aviso-accion {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* ---------- Archivo y papelera ---------- */
+.vista-lista { display: none; flex: 1; min-height: 0; overflow-y: auto; padding: 4px 24px 24px; }
+.app[data-modo] .tablon { display: none; }
+.app[data-modo] .acciones { display: none; }
+.app[data-modo] .vista-lista { display: block; }
+
+.vista-lista-barra { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; color: var(--suave); }
+.vista-lista-barra p { margin: 0; }
+.vista-lista-vacia { padding: 48px 0; text-align: center; color: var(--suave); }
+
+.btn-vista {
+  padding: 6px 12px;
+  border: 1px solid var(--borde);
+  border-radius: var(--radio-control);
+  background: var(--campo);
+  color: var(--texto);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.btn-vista:hover { background: var(--activo); }
+.btn-vista.peligro { color: var(--peligro); }
+.btn-vista:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
+
+.tarjeta-nota {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  margin-bottom: 10px;
+  padding: var(--relleno-nota);
+  background: var(--color, var(--nota-amarilla));
+  color: var(--nota-texto);
+  border: var(--borde-nota) solid var(--nota-borde-color);
+  border-radius: var(--radio-nota);
+  box-shadow: var(--nota-sombra);
+}
+.tarjeta-info { flex: 1; min-width: 0; }
+.tarjeta-titulo { margin: 0 0 4px; font-size: var(--tam-titulo-nota); font-weight: 700; }
+.tarjeta-extracto { margin: 0 0 6px; overflow-wrap: anywhere; }
+.tarjeta-meta { margin: 0; color: var(--nota-suave); font-size: 12px; }
+.tarjeta-acciones { display: flex; flex-direction: column; gap: 6px; flex: none; }
+.tarjeta-acciones .btn-vista {
+  background: color-mix(in srgb, var(--nota-texto) 8%, transparent);
+  border-color: var(--nota-borde-color);
+  color: var(--nota-texto);
+}
+.tarjeta-acciones .btn-vista.peligro { color: var(--peligro); }
+.btn-vista[data-confirmar] { background: var(--peligro); border-color: var(--peligro); color: #fff; }

@@ -3,7 +3,7 @@ using TablonNotas.Datos;
 
 namespace TablonNotas.Servicios;
 
-/// <summary>Crea, edita y borra notas en la base de datos.</summary>
+/// <summary>Crea, edita, archiva y borra notas en la base de datos.</summary>
 public class NotaServicio
 {
     // Solo una operación de escritura a la vez, y en el orden en que llegaron:
@@ -48,7 +48,31 @@ public class NotaServicio
         }
     }
 
-    /// <summary>Borra la nota. Si ya no existe, no hace nada.</summary>
+    /// <summary>
+    /// Cambia el estado de una nota: la envía a la papelera, la archiva o la devuelve a su tablón.
+    /// Devuelve la nota ya actualizada.
+    /// </summary>
+    public async Task<Nota> CambiarEstadoAsync(string id, EstadoNota nuevoEstado)
+    {
+        await _cerrojo.WaitAsync();
+        try
+        {
+            await using var db = new TablonContexto();
+            var nota = await db.Notas.FindAsync(id)
+                ?? throw new InvalidOperationException("La nota ya no existe.");
+
+            nota.Estado = nuevoEstado;
+            nota.CambioEstado = DateTime.UtcNow;
+            await db.SaveChangesAsync();
+            return nota;
+        }
+        finally
+        {
+            _cerrojo.Release();
+        }
+    }
+
+    /// <summary>Borra para siempre una nota que está en la papelera.</summary>
     public async Task EliminarAsync(string id)
     {
         await _cerrojo.WaitAsync();
@@ -58,6 +82,9 @@ public class NotaServicio
             var nota = await db.Notas.FindAsync(id);
             if (nota is null) return;
 
+            if (nota.Estado != EstadoNota.EnPapelera)
+                throw new InvalidOperationException("Solo se pueden eliminar definitivamente las notas de la papelera.");
+
             db.Notas.Remove(nota);
             await db.SaveChangesAsync();
         }
@@ -65,6 +92,54 @@ public class NotaServicio
         {
             _cerrojo.Release();
         }
+    }
+
+    /// <summary>Borra para siempre todas las notas de la papelera.</summary>
+    public async Task VaciarPapeleraAsync()
+    {
+        await _cerrojo.WaitAsync();
+        try
+        {
+            await using var db = new TablonContexto();
+            await db.Notas.Where(n => n.Estado == EstadoNota.EnPapelera).ExecuteDeleteAsync();
+        }
+        finally
+        {
+            _cerrojo.Release();
+        }
+    }
+
+    /// <summary>Borra las notas que llevan en la papelera más de los días indicados.</summary>
+    public async Task PurgarPapeleraAsync(int dias)
+    {
+        await _cerrojo.WaitAsync();
+        try
+        {
+            await using var db = new TablonContexto();
+            var limite = DateTime.UtcNow.AddDays(-dias);
+            await db.Notas
+                .Where(n => n.Estado == EstadoNota.EnPapelera && n.CambioEstado < limite)
+                .ExecuteDeleteAsync();
+        }
+        finally
+        {
+            _cerrojo.Release();
+        }
+    }
+
+    /// <summary>Las notas archivadas o las de la papelera, de todos los tablones, las más recientes primero.</summary>
+    public async Task<List<NotaEnLista>> ListarAsync(EstadoNota estado)
+    {
+        await using var db = new TablonContexto();
+        var filas = await db.Notas.AsNoTracking()
+            .Where(n => n.Estado == estado)
+            .OrderByDescending(n => n.CambioEstado)
+            .Select(n => new { Nota = n, TablonNombre = n.Tablon!.Nombre })
+            .ToListAsync();
+
+        return filas
+            .Select(f => new NotaEnLista(f.Nota.ADatos(), f.TablonNombre, f.Nota.CambioEstado.ToString("o")))
+            .ToList();
     }
 
     // Los datos vienen de JavaScript: se comprueba que tienen sentido antes de guardarlos
