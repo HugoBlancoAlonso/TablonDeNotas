@@ -2,6 +2,9 @@
 import { cargarTablon, restaurarNota } from "./tablon.js";
 import "./editor/editor.js";
 import "./barra.js";
+import "./busqueda.js";
+import "./tema.js";
+import "./ajustes/ajustes.js";
 import { enviar, alRecibir } from "./puente.js";
 
 console.log("Tablón de notas cargado");

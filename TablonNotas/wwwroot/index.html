@@ -4,8 +4,23 @@
 		<meta charset="utf-8">
 			<meta name="viewport" content="width=device-width, initial-scale=1">
 				<title>Tablón de notas</title>
+				<script>
+					// Aplica el tema guardado (o el de Windows) antes de pintar nada, para que no parpadee
+					(function () {
+					var tema = null;
+					try { tema = localStorage.getItem("tema"); } catch (e) {}
+					if (tema !== "claro" && tema !== "oscuro") {
+					tema = window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches ? "oscuro" : "claro";
+					}
+					document.documentElement.dataset.tema = tema;
+					var estilo = null;
+					try { estilo = localStorage.getItem("estilo"); } catch (e) {}
+					document.documentElement.dataset.estilo = estilo === "moderno" ? "moderno" : "clasico";
+					})();
+				</script>
 				<link rel="stylesheet" href="style.css">
 					<link rel="stylesheet" href="editor/editor.css">
+						<link rel="stylesheet" href="ajustes/ajustes.css">
 </head>
 	<body>
 		<div class="app">
@@ -18,7 +33,7 @@
 				</div>
 
 				<div class="buscar">
-					<input type="search" placeholder="Buscar notas" aria-label="Buscar notas">
+					<input type="search" id="campo-busqueda" placeholder="Buscar notas" aria-label="Buscar notas" autocomplete="off">
 						<kbd>Ctrl K</kbd>
 					</div>
 
@@ -38,8 +53,8 @@
 				</nav>
 
 				<div class="barra-pie">
-					<button class="enlace" type="button">Ajustes</button>
-					<button class="enlace" type="button">Modo oscuro</button>
+					<button class="enlace" id="btn-ajustes" type="button">Ajustes</button>
+					<button class="enlace" id="btn-tema" type="button">Modo oscuro</button>
 				</div>
 			</aside>
 

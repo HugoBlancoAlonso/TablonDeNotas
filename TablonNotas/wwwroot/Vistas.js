@@ -2,7 +2,7 @@
 // Mientras una de ellas está abierta, el tablón se oculta (app.dataset.modo).
 import { enviar, alRecibir } from "./puente.js";
 import { mostrarAviso } from "./aviso.js";
-import { etiquetaFecha } from "./tablon.js";
+import { etiquetaFecha, destacarNota } from "./tablon.js";
 
 const app = document.querySelector(".app");
 const titulo = document.querySelector(".titulo");
@@ -13,7 +13,11 @@ const cuerpo = document.getElementById("vista-lista-cuerpo");
 const DIAS_EN_PAPELERA = 30; // el mismo valor que DiasEnPapelera en MainWindow.xaml.cs
 const NOMBRES = { archivo: "Archivo", papelera: "Papelera" };
 
-let actual = ""; // "" (se ve un tablón), "archivo" o "papelera"
+let actual = "";           // "" (se ve un tablón), "archivo", "papelera" o "busqueda"
+let consultaActual = "";   // lo que se está buscando, si actual es "busqueda"
+let tituloGuardado = "";   // título y contador del tablón, para devolverlos al salir
+let metaGuardada = "";
+let notaPendiente = "";    // nota que hay que destacar cuando se abra su tablón
 
 export function vistaActual() {
   return actual;
@@ -24,21 +28,45 @@ function avisarCambio() {
   document.dispatchEvent(new CustomEvent("vistacambiada"));
 }
 
-export function abrirVista(nombre) {
+// Entra en una pantalla especial, o pasa de una a otra
+function entrar(nombre, textoTitulo) {
+  if (!actual) {
+    tituloGuardado = titulo.textContent;
+    metaGuardada = meta.textContent;
+  }
+  const cambia = actual !== nombre;
   actual = nombre;
   app.dataset.modo = nombre;
-  titulo.textContent = NOMBRES[nombre];
+  titulo.textContent = textoTitulo;
+  if (cambia) {
+    barra.replaceChildren();
+    cuerpo.replaceChildren();
+  }
+  avisarCambio();
+}
+
+export function abrirVista(nombre) {
+  entrar(nombre, NOMBRES[nombre]);
   meta.textContent = "Cargando…";
   barra.replaceChildren();
   cuerpo.replaceChildren();
-  avisarCambio();
   enviar("lista.pedir", { vista: nombre });
+}
+
+export function abrirBusqueda(consulta) {
+  consultaActual = consulta;
+  entrar("busqueda", "Resultados");
+  meta.textContent = "Buscando…"; // los resultados anteriores se quedan hasta que lleguen los nuevos
+  enviar("notas.buscar", { consulta });
 }
 
 export function cerrarVista() {
   if (!actual) return;
   actual = "";
+  consultaActual = "";
   delete app.dataset.modo;
+  titulo.textContent = tituloGuardado;
+  meta.textContent = metaGuardada;
   avisarCambio();
 }
 
@@ -161,4 +189,99 @@ function pintar(vista, notas) {
 alRecibir("lista.notas", (datos) => {
   if (datos.vista !== actual) return; // ha llegado tarde: ya se ha cambiado de pantalla
   pintar(datos.vista, datos.notas);
+});
+
+// ---------- Resultados de la búsqueda ----------
+// Letras en minúscula y sin tildes, una por cada letra del texto: así las posiciones coinciden con el original
+function sinTildes(texto) {
+  return texto
+    .split("")
+    .map((c) => {
+      const codigo = c.charCodeAt(0);
+      if (codigo >= 0xd800 && codigo <= 0xdfff) return c; // mitades de emojis: se dejan igual
+      return c.normalize("NFD")[0].toLowerCase()[0];
+    })
+    .join("");
+}
+
+// Escribe el texto en el elemento, marcando todas las veces que aparece lo buscado
+function resaltar(elemento, texto, consulta) {
+  const buscada = sinTildes(consulta);
+  const normal = sinTildes(texto);
+  const partes = [];
+  let desde = 0;
+  let i;
+  while (buscada && (i = normal.indexOf(buscada, desde)) >= 0) {
+    if (i > desde) partes.push(texto.slice(desde, i));
+    const marca = document.createElement("mark");
+    marca.textContent = texto.slice(i, i + buscada.length);
+    partes.push(marca);
+    desde = i + buscada.length;
+  }
+  if (desde < texto.length) partes.push(texto.slice(desde));
+  elemento.replaceChildren(...partes);
+}
+
+function crearTarjetaBusqueda(resultado, consulta) {
+  const nota = resultado.nota;
+  const tarjeta = document.createElement("article");
+  tarjeta.className = "tarjeta-nota nota--" + nota.color;
+  tarjeta.dataset.id = nota.id;
+
+  const info = document.createElement("div");
+  info.className = "tarjeta-info";
+  const nombre = document.createElement("h2");
+  nombre.className = "tarjeta-titulo";
+  resaltar(nombre, nota.titulo || "Sin título", consulta);
+  const extracto = document.createElement("p");
+  extracto.className = "tarjeta-extracto";
+  resaltar(extracto, resultado.extracto, consulta);
+  const pie = document.createElement("p");
+  pie.className = "tarjeta-meta";
+  pie.textContent = "Tablón " + resultado.tablonNombre;
+  info.append(nombre, extracto, pie);
+
+  const acciones = document.createElement("div");
+  acciones.className = "tarjeta-acciones";
+  acciones.append(
+    boton("Ver en el tablón", () => {
+      notaPendiente = nota.id;
+      enviar("tablon.abrir", { id: nota.tablonId });
+    })
+  );
+
+  tarjeta.append(info, acciones);
+  return tarjeta;
+}
+
+function pintarBusqueda(consulta, resultados) {
+  const cantidad = resultados.length === 1 ? "1 resultado" : resultados.length + " resultados";
+  meta.textContent = cantidad + " para «" + consulta + "»";
+
+  const texto = document.createElement("p");
+  texto.textContent = "Se busca en el título y en el texto de las notas de todos los tablones.";
+  barra.replaceChildren(texto);
+
+  if (resultados.length === 0) {
+    const vacio = document.createElement("p");
+    vacio.className = "vista-lista-vacia";
+    vacio.textContent = "Ninguna nota contiene «" + consulta + "».";
+    cuerpo.replaceChildren(vacio);
+    return;
+  }
+  cuerpo.replaceChildren(...resultados.map((r) => crearTarjetaBusqueda(r, consulta)));
+}
+
+alRecibir("notas.resultados", (datos) => {
+  // Si ya se ha escrito otra cosa o se ha cambiado de pantalla, esta respuesta llega tarde
+  if (actual !== "busqueda" || datos.consulta !== consultaActual) return;
+  pintarBusqueda(datos.consulta, datos.resultados);
+});
+
+// Al abrirse el tablón de la nota elegida, se desplaza hasta ella y se destaca un momento
+alRecibir("tablon.cargar", () => {
+  if (!notaPendiente) return;
+  const id = notaPendiente;
+  notaPendiente = "";
+  setTimeout(() => destacarNota(id), 80); // cuando el tablón ya se ha dibujado y se ve
 });

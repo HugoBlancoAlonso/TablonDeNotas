@@ -3,6 +3,8 @@
    Nada fuera de este bloque debería tener colores ni medidas "a mano".
    ===================================================================== */
 :root {
+  color-scheme: light; /* barras de desplazamiento y controles del sistema en claro */
+
   /* Medidas de la estructura */
   --celda: 32px;
   --ancho-barra: 260px;
@@ -41,6 +43,7 @@
   /* Formas */
   --radio-nota: 10px;      /* esquinas de las notas */
   --radio-control: 8px;    /* botones, buscador, enlaces */
+  --radio-boton: var(--radio-control); /* botones principales (Nuevo tablón, Nueva nota) */
   --radio-pequeno: 4px;    /* etiquetas como Ctrl K */
   --borde-nota: 1px;       /* grosor del borde de las notas */
   --margen-nota: 4px;      /* hueco entre la nota y su celda */
@@ -55,6 +58,8 @@
 
 /* Tema oscuro: solo cambia valores de variables, no hay más CSS */
 :root[data-tema="oscuro"] {
+  color-scheme: dark; /* barras de desplazamiento y controles del sistema en oscuro */
+
   --fondo: #151a22;
   --barra: #1b212b;
   --campo: #222a36;
@@ -122,7 +127,7 @@ body {
 .btn-nuevo {
   padding: 8px 12px;
   border: 0;
-  border-radius: var(--radio-control);
+  border-radius: var(--radio-boton);
   background: var(--acento);
   color: var(--acento-texto);
   font: inherit;
@@ -292,7 +297,7 @@ body {
 .btn-nota {
   padding: 8px 14px;
   border: 0;
-  border-radius: var(--radio-control);
+  border-radius: var(--radio-boton);
   background: var(--acento);
   color: var(--acento-texto);
   font: inherit;
@@ -543,3 +548,69 @@ body {
 }
 .tarjeta-acciones .btn-vista.peligro { color: var(--peligro); }
 .btn-vista[data-confirmar] { background: var(--peligro); border-color: var(--peligro); color: #fff; }
+
+/* ---------- Búsqueda ---------- */
+mark {
+  padding: 0 1px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--acento) 28%, transparent);
+  color: inherit;
+}
+
+/* La nota a la que se llega desde un resultado se destaca un momento */
+.nota.resaltada { animation: destello 1.6s ease; }
+@keyframes destello {
+  0%, 100% { box-shadow: var(--nota-sombra); }
+  20%, 60% { box-shadow: 0 0 0 4px var(--acento), 0 8px 24px rgba(0, 0, 0, 0.22); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nota.resaltada { animation: none; outline: 3px solid var(--acento); }
+}
+
+/* ---------- Cambio de tema: los colores se mezclan suavemente ---------- */
+.cambiando-tema,
+.cambiando-tema *,
+.cambiando-tema *::before,
+.cambiando-tema *::after {
+  transition: background-color 0.25s, color 0.25s, border-color 0.25s, box-shadow 0.25s, border-radius 0.25s !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cambiando-tema, .cambiando-tema * { transition: none !important; }
+}
+
+/* =====================================================================
+   ESTILO MODERNO: el segundo estilo de la app. Se activa con data-estilo="moderno" en <html>.
+   Igual que el tema oscuro, casi todo es cambiar valores de variables: formas más redondeadas,
+   notas sin borde y con sombra suave, barra lateral fundida con el fondo y otra tipografía.
+   Funciona tanto en claro como en oscuro.
+   ===================================================================== */
+:root[data-estilo="moderno"] {
+  /* Formas */
+  --radio-nota: 18px;
+  --radio-control: 12px;
+  --radio-boton: 999px;     /* botones principales en forma de pastilla */
+  --radio-pequeno: 6px;
+  --borde-nota: 0px;        /* las notas no llevan borde */
+  --margen-nota: 6px;
+  --relleno-nota: 16px 18px;
+
+  /* Colores: la barra lateral se funde con el fondo y las líneas son más suaves */
+  --barra: var(--fondo);
+  --borde: #e5e8ee;
+  --punto: #d6dae2;
+  --nota-sombra: 0 1px 3px rgba(20, 30, 50, 0.08), 0 8px 20px rgba(20, 30, 50, 0.07);
+
+  /* Tipografía */
+  --fuente: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --tam-titulo: 26px;
+  --tam-titulo-nota: 16px;
+}
+:root[data-estilo="moderno"][data-tema="oscuro"] {
+  --borde: #252d39;
+  --punto: #222a35;
+  --nota-sombra: 0 1px 3px rgba(0, 0, 0, 0.4), 0 10px 24px rgba(0, 0, 0, 0.3);
+}
+/* Los pocos detalles que no son variables */
+:root[data-estilo="moderno"] .titulo { letter-spacing: -0.02em; }
+:root[data-estilo="moderno"] .nota-titulo,
+:root[data-estilo="moderno"] .tarjeta-titulo { font-weight: 600; letter-spacing: -0.01em; }

@@ -480,3 +480,14 @@ export function restaurarNota(datos) {
   ajustarAlAncho();
   actualizarContador();
 }
+
+// Desplaza el tablón hasta una nota y la destaca un momento (se usa desde los resultados de búsqueda)
+export function destacarNota(id) {
+  const nota = tablon.querySelector('.nota[data-id="' + CSS.escape(id) + '"]');
+  if (!nota) return;
+  nota.scrollIntoView({ block: "center", inline: "center", behavior: "smooth" });
+  nota.classList.remove("resaltada");
+  void nota.offsetWidth; // reinicia la animación si la nota ya la tenía
+  nota.classList.add("resaltada");
+  setTimeout(() => nota.classList.remove("resaltada"), 1800);
+}

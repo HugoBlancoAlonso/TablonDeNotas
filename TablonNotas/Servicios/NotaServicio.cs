@@ -1,4 +1,7 @@
-﻿using Microsoft.EntityFrameworkCore;
+﻿using System.Net;
+using System.Text;
+using System.Text.RegularExpressions;
+using Microsoft.EntityFrameworkCore;
 using TablonNotas.Datos;
 
 namespace TablonNotas.Servicios;
@@ -140,6 +143,87 @@ public class NotaServicio
         return filas
             .Select(f => new NotaEnLista(f.Nota.ADatos(), f.TablonNombre, f.Nota.CambioEstado.ToString("o")))
             .ToList();
+    }
+
+    /// <summary>
+    /// Busca en el título y en el texto de las notas activas de todos los tablones.
+    /// No distingue mayúsculas ni tildes: "camion" encuentra "Camión".
+    /// </summary>
+    public async Task<List<ResultadoBusqueda>> BuscarAsync(string consulta)
+    {
+        string buscada = Normalizar(consulta.Trim());
+        if (buscada.Length < 2) return new List<ResultadoBusqueda>();
+
+        await using var db = new TablonContexto();
+        var filas = await db.Notas.AsNoTracking()
+            .Where(n => n.Estado == EstadoNota.Activa)
+            .Select(n => new { Nota = n, TablonNombre = n.Tablon!.Nombre })
+            .ToListAsync();
+
+        // Son pocas notas, así que se filtran aquí en memoria. Si algún día fueran miles,
+        // habría que guardar el texto plano en la base de datos y usar su búsqueda de texto.
+        var coincidencias = new List<(ResultadoBusqueda Resultado, bool EnTitulo, DateTime Modificada)>();
+        foreach (var fila in filas)
+        {
+            string texto = TextoPlano(fila.Nota.Html);
+            bool enTitulo = Normalizar(fila.Nota.Titulo).Contains(buscada, StringComparison.Ordinal);
+            int posicion = Normalizar(texto).IndexOf(buscada, StringComparison.Ordinal);
+            if (!enTitulo && posicion < 0) continue;
+
+            var resultado = new ResultadoBusqueda(
+                fila.Nota.ADatos(),
+                fila.TablonNombre,
+                Extracto(texto, posicion, buscada.Length));
+            coincidencias.Add((resultado, enTitulo, fila.Nota.Modificada));
+        }
+
+        // Primero las que lo tienen en el título; dentro de cada grupo, las más recientes
+        return coincidencias
+            .OrderByDescending(c => c.EnTitulo)
+            .ThenByDescending(c => c.Modificada)
+            .Select(c => c.Resultado)
+            .ToList();
+    }
+
+    // Minúsculas y sin tildes. Cada carácter de entrada da exactamente uno de salida,
+    // así que una posición en el texto normalizado es la misma en el original.
+    private static string Normalizar(string? texto)
+    {
+        if (string.IsNullOrEmpty(texto)) return "";
+        var sb = new StringBuilder(texto.Length);
+        foreach (char c in texto)
+        {
+            if (char.IsSurrogate(c)) { sb.Append(c); continue; } // emojis y similares: se dejan igual
+            string descompuesto = c.ToString().Normalize(NormalizationForm.FormD); // "á" -> "a" + tilde
+            sb.Append(char.ToLowerInvariant(descompuesto[0]));
+        }
+        return sb.ToString();
+    }
+
+    // El texto de una nota sin las etiquetas HTML del formato
+    private static string TextoPlano(string? html)
+    {
+        if (string.IsNullOrEmpty(html)) return "";
+        // Los saltos de línea y los finales de párrafo o de elemento de lista separan palabras
+        string texto = Regex.Replace(html, @"<\s*(br|/p|/div|/li|/h[1-6])\b[^>]*>", " ", RegexOptions.IgnoreCase);
+        texto = Regex.Replace(texto, "<[^>]+>", "");
+        texto = WebUtility.HtmlDecode(texto);
+        return Regex.Replace(texto, @"\s+", " ").Trim();
+    }
+
+    // Un trozo de texto alrededor de la coincidencia (o el principio, si solo coincide el título)
+    private static string Extracto(string texto, int posicion, int longitud)
+    {
+        if (texto.Length == 0) return "";
+        int inicio = posicion < 0 ? 0 : Math.Max(0, posicion - 60);
+        int fin = Math.Min(texto.Length, Math.Max(inicio + 160, posicion < 0 ? 0 : posicion + longitud));
+        string trozo = texto[inicio..fin];
+
+        // No dejar a medias un carácter formado por dos unidades (por ejemplo, un emoji)
+        if (trozo.Length > 0 && char.IsLowSurrogate(trozo[0])) trozo = trozo[1..];
+        if (trozo.Length > 0 && char.IsHighSurrogate(trozo[^1])) trozo = trozo[..^1];
+
+        return (inicio > 0 ? "…" : "") + trozo + (fin < texto.Length ? "…" : "");
     }
 
     // Los datos vienen de JavaScript: se comprueba que tienen sentido antes de guardarlos

@@ -56,6 +56,17 @@ public record TablonResumen(string Id, string Nombre, int Notas);
 /// <summary>Datos de "tablones.lista": todos los tablones y cuál está abierto.</summary>
 public record ListaTablones(List<TablonResumen> Tablones, string Activo);
 
+// ---------- Búsqueda ----------
+
+/// <summary>Datos de "notas.buscar".</summary>
+public record PedirBusqueda(string Consulta);
+
+/// <summary>Una nota que contiene lo buscado, con un trozo de su texto (Extracto) para mostrarlo.</summary>
+public record ResultadoBusqueda(NotaDatos Nota, string TablonNombre, string Extracto);
+
+/// <summary>Datos de "notas.resultados". Repite la consulta para que la página descarte respuestas antiguas.</summary>
+public record ResultadosBusqueda(string Consulta, List<ResultadoBusqueda> Resultados);
+
 /// <summary>Datos de "error".</summary>
 public record ErrorPuente(string Mensaje);
 
@@ -71,6 +82,7 @@ public static class TipoMensaje
     public const string NotaEliminar = "nota.eliminar";    // borrar para siempre (solo desde la papelera)
     public const string PapeleraVaciar = "papelera.vaciar";
     public const string ListaPedir = "lista.pedir";
+    public const string NotasBuscar = "notas.buscar";
     public const string TablonAbrir = "tablon.abrir";
     public const string TablonCrear = "tablon.crear";
     public const string TablonRenombrar = "tablon.renombrar";
@@ -81,6 +93,7 @@ public static class TipoMensaje
     public const string TablonesLista = "tablones.lista";
     public const string ListaNotas = "lista.notas";
     public const string NotaRestaurada = "nota.restaurada";
+    public const string NotasResultados = "notas.resultados";
     public const string Error = "error";
 }
 

@@ -201,6 +201,17 @@ public partial class MainWindow : Window
                         break;
                     }
 
+                // ----- Búsqueda -----
+                case TipoMensaje.NotasBuscar:
+                    {
+                        var datos = mensaje.Datos.Deserialize<PedirBusqueda>(PuenteJson.Opciones);
+                        if (datos is null) break;
+                        var resultados = await _notas.BuscarAsync(datos.Consulta);
+                        Debug.WriteLine($"[JS -> C#] notas.buscar: \"{datos.Consulta}\" -> {resultados.Count} resultados");
+                        EnviarAJs(TipoMensaje.NotasResultados, new ResultadosBusqueda(datos.Consulta, resultados));
+                        break;
+                    }
+
                 // ----- Tablones -----
                 case TipoMensaje.TablonAbrir:
                     {
