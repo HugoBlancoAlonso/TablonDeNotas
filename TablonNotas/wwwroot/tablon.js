@@ -55,6 +55,7 @@ function crearNota(col, fila) {
   nota.className = "nota " + COLORES[contadorColor % COLORES.length];
   contadorColor++;
   nota.dataset.id = crypto.randomUUID(); // identificador para guardarla más adelante
+  nota.tabIndex = 0;
   nota.style.setProperty("--col", col);
   nota.style.setProperty("--fila", fila);
   nota.style.setProperty("--ancho", ANCHO_NOTA);
@@ -415,6 +416,7 @@ export function dibujarNota(datos) {
   const clase = "nota--" + datos.color;
   nota.className = "nota " + (COLORES.includes(clase) ? clase : COLORES[0]);
   nota.dataset.id = datos.id;
+  nota.tabIndex = 0; // se puede llegar con Tab y abrir con Intro
   nota.style.setProperty("--col", datos.col);
   nota.style.setProperty("--fila", datos.fila);
   nota.style.setProperty("--ancho", datos.ancho);

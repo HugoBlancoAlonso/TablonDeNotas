@@ -1,32 +1,93 @@
 <!-- Ventana de ajustes. Se carga desde ajustes.js y se añade a la página. -->
 <dialog class="ajustes" id="ajustes" aria-labelledby="ajustes-titulo">
-  <header class="ajustes-cabecera">
-    <h2 id="ajustes-titulo">Ajustes</h2>
-    <p>Personaliza el aspecto del tablón</p>
-  </header>
+	<header class="ajustes-cabecera">
+		<h2 id="ajustes-titulo">Ajustes</h2>
+		<p>Personaliza el aspecto del tablón</p>
+	</header>
 
-  <div class="ajustes-cuerpo">
-    <fieldset class="ajuste">
-      <legend>Tema</legend>
-      <p class="ajuste-ayuda">Claro, oscuro o el de Windows</p>
-      <div class="segmentos">
-        <label><input type="radio" name="tema" value="claro"><span>Claro</span></label>
-        <label><input type="radio" name="tema" value="oscuro"><span>Oscuro</span></label>
-        <label><input type="radio" name="tema" value="sistema"><span>Sistema</span></label>
-      </div>
-    </fieldset>
+	<div class="ajustes-cuerpo">
+		<fieldset class="ajuste">
+			<legend>Tema</legend>
+			<p class="ajuste-ayuda">Claro, oscuro o el de Windows</p>
+			<div class="segmentos">
+				<label>
+					<input type="radio" name="tema" value="claro">
+						<span>Claro</span>
+				</label>
+				<label>
+					<input type="radio" name="tema" value="oscuro">
+						<span>Oscuro</span>
+				</label>
+				<label>
+					<input type="radio" name="tema" value="sistema">
+						<span>Sistema</span>
+				</label>
+			</div>
+		</fieldset>
 
-    <fieldset class="ajuste">
-      <legend>Estilo</legend>
-      <p class="ajuste-ayuda">Cambia el aspecto de las notas y de la app</p>
-      <div class="segmentos">
-        <label><input type="radio" name="estilo" value="clasico"><span>Clásico</span></label>
-        <label><input type="radio" name="estilo" value="moderno"><span>Moderno</span></label>
-      </div>
-    </fieldset>
-  </div>
+		<fieldset class="ajuste">
+			<legend>Estilo</legend>
+			<p class="ajuste-ayuda">Cambia el aspecto de las notas y de la app</p>
+			<div class="segmentos">
+				<label>
+					<input type="radio" name="estilo" value="clasico">
+						<span>Clásico</span>
+				</label>
+				<label>
+					<input type="radio" name="estilo" value="moderno">
+						<span>Moderno</span>
+				</label>
+			</div>
+		</fieldset>
 
-  <footer class="ajustes-pie">
-    <button class="btn-nota" id="ajustes-cerrar" type="button">Cerrar</button>
-  </footer>
+		<section class="ajuste" aria-labelledby="atajos-titulo">
+			<h3 class="ajuste-titulo" id="atajos-titulo">Atajos de teclado</h3>
+			<dl class="atajos">
+				<dt>
+					<kbd>Ctrl</kbd>
+					<kbd>N</kbd>
+				</dt>
+				<dd>Nueva nota</dd>
+				<dt>
+					<kbd>Ctrl</kbd>
+					<kbd>K</kbd>
+				</dt>
+				<dd>Buscar en las notas</dd>
+				<dt>
+					<kbd>Ctrl</kbd>
+					<kbd>Mayús</kbd>
+					<kbd>B</kbd>
+				</dt>
+				<dd>Mostrar u ocultar la barra lateral</dd>
+				<dt>
+					<kbd>Ctrl</kbd>
+					<kbd>Mayús</kbd>
+					<kbd>D</kbd>
+				</dt>
+				<dd>Cambiar entre claro y oscuro</dd>
+				<dt>
+					<kbd>Ctrl</kbd>
+					<kbd>,</kbd>
+				</dt>
+				<dd>Abrir los ajustes</dd>
+				<dt>
+					<kbd>Ctrl</kbd>
+					<kbd>Intro</kbd>
+				</dt>
+				<dd>Aceptar los cambios de una nota</dd>
+				<dt>
+					<kbd>Ctrl</kbd> <kbd>B</kbd> / <kbd>I</kbd> / <kbd>U</kbd>
+				</dt>
+				<dd>Negrita, cursiva y subrayado en el editor</dd>
+				<dt>
+					<kbd>Esc</kbd>
+				</dt>
+				<dd>Cancelar o cerrar la ventana abierta</dd>
+			</dl>
+		</section>
+	</div>
+
+	<footer class="ajustes-pie">
+		<button class="btn-nota" id="ajustes-cerrar" type="button">Cerrar</button>
+	</footer>
 </dialog>

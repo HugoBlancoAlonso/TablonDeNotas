@@ -64,6 +64,15 @@ tablon.addEventListener("click", (evento) => {
   abrirNota(nota);
 });
 
+// Con el teclado: una nota enfocada (Tab) se abre con Intro o Espacio
+tablon.addEventListener("keydown", (evento) => {
+  if (evento.key !== "Enter" && evento.key !== " ") return;
+  const nota = evento.target.closest(".nota");
+  if (!nota || evento.target !== nota) return;
+  evento.preventDefault();
+  abrirNota(nota);
+});
+
 // El cursor se convierte en una mano al pasar por una casilla (se ejecuta después del cursor de bordes de tablon.js)
 tablon.addEventListener("pointermove", (evento) => {
   if (evento.buttons) return; // no durante un arrastre

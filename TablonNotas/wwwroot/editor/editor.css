@@ -41,7 +41,7 @@
 }
 .editor-titulo::placeholder { color: var(--nota-suave); }
 .editor-titulo:focus-visible { outline: none; box-shadow: 0 2px 0 var(--acento); }
-.editor-meta { margin: 2px 0 0; color: var(--nota-suave); font-size: 12px; }
+.editor-meta { margin: 2px 0 0; color: var(--nota-suave); font-size: 13px; }
 
 .colores { display: grid; grid-template-columns: repeat(6, 22px); gap: 6px; }
 .muestra {

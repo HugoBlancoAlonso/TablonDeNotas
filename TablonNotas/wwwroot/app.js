@@ -5,6 +5,7 @@ import "./barra.js";
 import "./busqueda.js";
 import "./tema.js";
 import "./ajustes/ajustes.js";
+import "./atajos.js";
 import { enviar, alRecibir } from "./puente.js";
 
 console.log("Tablón de notas cargado");

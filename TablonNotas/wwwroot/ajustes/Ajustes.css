@@ -16,7 +16,7 @@
 .ajustes-cabecera h2 { margin: 0; font-size: var(--tam-titulo); font-weight: 700; }
 .ajustes-cabecera p { margin: 2px 0 0; color: var(--suave); }
 
-.ajustes-cuerpo { display: grid; gap: 4px; padding: 8px 24px 16px; }
+.ajustes-cuerpo { display: grid; gap: 4px; padding: 8px 24px 16px; max-height: min(60vh, 520px); overflow-y: auto; }
 
 .ajuste { margin: 0; padding: 12px 0; border: 0; border-top: 1px solid var(--borde); }
 .ajuste legend { padding: 0; font-weight: 700; }
@@ -48,4 +48,18 @@
   display: flex;
   justify-content: flex-end;
   padding: 12px 24px 20px;
+}
+
+/* Chuleta de atajos */
+.ajuste-titulo { margin: 0 0 8px; font-size: inherit; font-weight: 700; }
+.atajos { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; margin: 0; }
+.atajos dt { white-space: nowrap; }
+.atajos dd { margin: 0; color: var(--suave); }
+.atajos kbd {
+  padding: 1px 6px;
+  border: 1px solid var(--borde);
+  border-radius: var(--radio-pequeno);
+  background: var(--fondo);
+  font: inherit;
+  font-size: 12px;
 }

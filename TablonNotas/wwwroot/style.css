@@ -14,13 +14,14 @@
   --barra: #eef0f4;
   --campo: #ffffff;
   --texto: #1b2230;
-  --suave: #667085;
+  --suave: #5a6477;
   --borde: #d9dde5;
   --punto: #c9ced8;
   --acento: #d93a44;
   --acento-texto: #ffffff;
   --activo: #e2e5eb;
   --peligro: #c9262e;
+  --peligro-texto: #c9262e;  /* rojo para texto suelto (en oscuro es más claro) */
 
   /* Colores de las notas */
   --nota-amarilla: #fff4bf;
@@ -36,7 +37,7 @@
   --nota-arena: #efe4d3;
   --nota-gris: #e6e9ee;
   --nota-texto: #1b2230;
-  --nota-suave: #5b6475;
+  --nota-suave: #505a6c;
   --nota-borde-color: rgba(27, 34, 48, 0.18);
   --nota-sombra: 0 1px 2px rgba(0, 0, 0, 0.08);
 
@@ -70,7 +71,8 @@
   --acento: #ff7a80;
   --acento-texto: #101521;
   --activo: #2b3340;
-  --peligro: #d4343c;
+  --peligro: #c9262e;       /* fondo de botones rojos con texto blanco */
+  --peligro-texto: #ff8a90; /* rojo para texto sobre fondo oscuro */
 
   --nota-amarilla: #4a4220;
   --nota-azul: #243651;
@@ -163,7 +165,7 @@ body {
 .seccion {
   margin: 14px 8px 4px;
   color: var(--suave);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -235,6 +237,7 @@ body {
   border-radius: var(--radio-nota);
   box-shadow: var(--nota-sombra);
 }
+.nota:focus-visible { outline: 3px solid var(--acento); outline-offset: 2px; }
 .nota--amarilla { --color: var(--nota-amarilla); }
 .nota--azul { --color: var(--nota-azul); }
 .nota--verde { --color: var(--nota-verde); }
@@ -251,7 +254,7 @@ body {
 .nota-titulo { margin: 0 0 6px; font-size: var(--tam-titulo-nota); font-weight: 700; }
 .nota p { margin: 0 0 6px; }
 .nota-lista { margin: 0 0 6px; padding-left: 18px; }
-.nota-fecha { margin-top: 8px; color: var(--nota-suave); font-size: 12px; }
+.nota-fecha { margin-top: 8px; color: var(--nota-suave); font-size: 13px; }
 
 /* ---------- Cabecera con acciones ---------- */
 .cabecera {
@@ -405,7 +408,7 @@ body {
 .tablon-item:hover .tablon-accion,
 .tablon-item:focus-within .tablon-accion { opacity: 1; }
 .tablon-accion:hover { background: var(--borde); color: var(--texto); }
-.tablon-accion.peligro:hover { color: var(--peligro); }
+.tablon-accion.peligro:hover { color: var(--peligro-texto); }
 .tablon-accion.confirmando {
   padding: 0 8px;
   background: var(--peligro);
@@ -521,7 +524,7 @@ body {
   cursor: pointer;
 }
 .btn-vista:hover { background: var(--activo); }
-.btn-vista.peligro { color: var(--peligro); }
+.btn-vista.peligro { color: var(--peligro-texto); }
 .btn-vista:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
 
 .tarjeta-nota {
@@ -539,14 +542,14 @@ body {
 .tarjeta-info { flex: 1; min-width: 0; }
 .tarjeta-titulo { margin: 0 0 4px; font-size: var(--tam-titulo-nota); font-weight: 700; }
 .tarjeta-extracto { margin: 0 0 6px; overflow-wrap: anywhere; }
-.tarjeta-meta { margin: 0; color: var(--nota-suave); font-size: 12px; }
+.tarjeta-meta { margin: 0; color: var(--nota-suave); font-size: 13px; }
 .tarjeta-acciones { display: flex; flex-direction: column; gap: 6px; flex: none; }
 .tarjeta-acciones .btn-vista {
   background: color-mix(in srgb, var(--nota-texto) 8%, transparent);
   border-color: var(--nota-borde-color);
   color: var(--nota-texto);
 }
-.tarjeta-acciones .btn-vista.peligro { color: var(--peligro); }
+.tarjeta-acciones .btn-vista.peligro { color: var(--peligro-texto); }
 .btn-vista[data-confirmar] { background: var(--peligro); border-color: var(--peligro); color: #fff; }
 
 /* ---------- Búsqueda ---------- */
@@ -614,3 +617,8 @@ mark {
 :root[data-estilo="moderno"] .titulo { letter-spacing: -0.02em; }
 :root[data-estilo="moderno"] .nota-titulo,
 :root[data-estilo="moderno"] .tarjeta-titulo { font-weight: 600; letter-spacing: -0.01em; }
+
+/* Para quien prefiere menos movimiento (ajuste de Windows): sin animaciones */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
