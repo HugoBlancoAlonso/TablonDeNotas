@@ -1,28 +1,25 @@
 // Tema (claro u oscuro) y estilo (clásico o moderno).
 // Los colores y las formas no están aquí: viven en las variables de style.css.
 // Este archivo solo cambia los atributos data-tema y data-estilo de <html>.
-// Lo guardado se aplica antes de pintar, con un pequeño script en el <head> de index.html.
-const CLAVE_TEMA = "tema";       // "claro", "oscuro" o "sistema" (el de Windows)
-const CLAVE_ESTILO = "estilo";   // "clasico" o "moderno"
+//
+// Las preferencias las guarda C# (ajustes.json). Al cargar la página, C# las deja en window.AJUSTES,
+// y el script del <head> de index.html las aplica antes de pintar para que no haya parpadeo.
+import { enviar } from "./puente.js";
+
+const ajustes = window.AJUSTES || {};
+let temaElegido = ajustes.tema === "claro" || ajustes.tema === "oscuro" ? ajustes.tema : "sistema";
+let estiloElegido = ajustes.estilo === "moderno" ? "moderno" : "clasico";
+
 const raiz = document.documentElement;
 const boton = document.getElementById("btn-tema");
 const sistema = window.matchMedia("(prefers-color-scheme: dark)");
 
-// Las preferencias se guardan en el navegador de la app. Más adelante pasarán a los ajustes de C#.
-function leer(clave) {
-  try { return localStorage.getItem(clave); } catch { return null; }
-}
-function guardar(clave, valor) {
-  try { localStorage.setItem(clave, valor); } catch { /* sin almacenamiento: no pasa nada */ }
-}
-
 export function preferenciaTema() {
-  const tema = leer(CLAVE_TEMA);
-  return tema === "claro" || tema === "oscuro" ? tema : "sistema";
+  return temaElegido; // "claro", "oscuro" o "sistema"
 }
 
 export function preferenciaEstilo() {
-  return leer(CLAVE_ESTILO) === "moderno" ? "moderno" : "clasico";
+  return estiloElegido; // "clasico" o "moderno"
 }
 
 function temaEfectivo(preferencia) {
@@ -37,6 +34,8 @@ function temaActual() {
 function aplicarTema(tema) {
   raiz.dataset.tema = tema;
   boton.textContent = tema === "oscuro" ? "Modo claro" : "Modo oscuro";
+  // C# ajusta la barra de título y el fondo de la ventana de Windows al tema que se está viendo
+  enviar("ventana.tema", { oscuro: tema === "oscuro" });
 }
 
 // Al cambiar, los colores y las formas se mezclan suavemente durante un instante
@@ -46,13 +45,15 @@ function animarCambio() {
 }
 
 export function ponerTema(preferencia) {
-  guardar(CLAVE_TEMA, preferencia);
+  temaElegido = preferencia;
+  enviar("ajustes.guardar", { tema: preferencia });
   animarCambio();
   aplicarTema(temaEfectivo(preferencia));
 }
 
 export function ponerEstilo(estilo) {
-  guardar(CLAVE_ESTILO, estilo);
+  estiloElegido = estilo;
+  enviar("ajustes.guardar", { estilo });
   animarCambio();
   raiz.dataset.estilo = estilo;
 }
@@ -62,10 +63,10 @@ boton.addEventListener("click", () => ponerTema(temaActual() === "oscuro" ? "cla
 
 // Con la preferencia "sistema", se sigue el tema de Windows aunque cambie con la app abierta
 sistema.addEventListener("change", () => {
-  if (preferenciaTema() !== "sistema") return;
+  if (temaElegido !== "sistema") return;
   animarCambio();
   aplicarTema(temaEfectivo("sistema"));
 });
 
-aplicarTema(temaActual()); // pone bien el texto del botón
-raiz.dataset.estilo = preferenciaEstilo();
+aplicarTema(temaActual()); // pone bien el texto del botón y avisa a C# del tema que se ve
+raiz.dataset.estilo = estiloElegido;

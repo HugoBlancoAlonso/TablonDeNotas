@@ -5,17 +5,16 @@
 			<meta name="viewport" content="width=device-width, initial-scale=1">
 				<title>Tablón de notas</title>
 				<script>
-					// Aplica el tema guardado (o el de Windows) antes de pintar nada, para que no parpadee
+					// Aplica el tema y el estilo guardados antes de pintar nada, para que no parpadee.
+					// C# los deja en window.AJUSTES antes de cargar la página (ver MainWindow.xaml.cs).
 					(function () {
-					var tema = null;
-					try { tema = localStorage.getItem("tema"); } catch (e) {}
+					var ajustes = window.AJUSTES || {};
+					var tema = ajustes.tema;
 					if (tema !== "claro" && tema !== "oscuro") {
 					tema = window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches ? "oscuro" : "claro";
 					}
 					document.documentElement.dataset.tema = tema;
-					var estilo = null;
-					try { estilo = localStorage.getItem("estilo"); } catch (e) {}
-					document.documentElement.dataset.estilo = estilo === "moderno" ? "moderno" : "clasico";
+					document.documentElement.dataset.estilo = ajustes.estilo === "moderno" ? "moderno" : "clasico";
 					})();
 				</script>
 				<link rel="stylesheet" href="style.css">

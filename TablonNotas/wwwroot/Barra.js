@@ -187,14 +187,12 @@ alRecibir("error", (datos) => {
 const app = document.querySelector(".app");
 const barra = document.getElementById("barra");
 const botonBarra = document.getElementById("btn-barra");
-const CLAVE_BARRA = "barra-oculta";
-
-// La preferencia se guarda en el navegador de la app. Más adelante pasará a los ajustes de C#.
+// C# recuerda si la barra estaba oculta (ajustes.json) y lo deja en window.AJUSTES al cargar la página
 function leerPreferenciaBarra() {
-  try { return localStorage.getItem(CLAVE_BARRA) === "si"; } catch { return false; }
+  return !!(window.AJUSTES && window.AJUSTES.barraOculta);
 }
 function guardarPreferenciaBarra(oculta) {
-  try { localStorage.setItem(CLAVE_BARRA, oculta ? "si" : "no"); } catch { /* sin almacenamiento: no pasa nada */ }
+  enviar("ajustes.guardar", { barraOculta: oculta });
 }
 
 function ponerBarra(oculta) {

@@ -67,6 +67,16 @@ public record ResultadoBusqueda(NotaDatos Nota, string TablonNombre, string Extr
 /// <summary>Datos de "notas.resultados". Repite la consulta para que la página descarte respuestas antiguas.</summary>
 public record ResultadosBusqueda(string Consulta, List<ResultadoBusqueda> Resultados);
 
+// ---------- Ajustes y ventana ----------
+
+/// <summary>
+/// Datos de "ajustes.guardar". Solo trae los campos que han cambiado: los que vienen vacíos se dejan como estaban.
+/// </summary>
+public record CambioAjustes(string? Tema = null, string? Estilo = null, bool? BarraOculta = null);
+
+/// <summary>Datos de "ventana.tema": la página avisa del tema que se está viendo, para ajustar la ventana de Windows.</summary>
+public record TemaAplicado(bool Oscuro);
+
 /// <summary>Datos de "error".</summary>
 public record ErrorPuente(string Mensaje);
 
@@ -83,6 +93,8 @@ public static class TipoMensaje
     public const string PapeleraVaciar = "papelera.vaciar";
     public const string ListaPedir = "lista.pedir";
     public const string NotasBuscar = "notas.buscar";
+    public const string AjustesGuardar = "ajustes.guardar";
+    public const string VentanaTema = "ventana.tema";
     public const string TablonAbrir = "tablon.abrir";
     public const string TablonCrear = "tablon.crear";
     public const string TablonRenombrar = "tablon.renombrar";

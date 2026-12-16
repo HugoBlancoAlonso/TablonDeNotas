@@ -1,8 +1,11 @@
 ﻿using System.Diagnostics;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Windows;
+using System.Windows.Interop;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Web.WebView2.Core;
+using Microsoft.Win32;
 using TablonNotas.Datos;
 using TablonNotas.Servicios;
 
@@ -15,6 +18,7 @@ public partial class MainWindow : Window
 
     private readonly NotaServicio _notas = new();
     private readonly TablonServicio _tablones = new();
+    private readonly AjustesServicio _ajustes = new();
 
     // Tablón que está abierto en la página
     private string _tablonActivo = "";
@@ -39,10 +43,18 @@ public partial class MainWindow : Window
             // Limpia la papelera: se borran las notas que llevan en ella más de 30 días
             await _notas.PurgarPapeleraAsync(DiasEnPapelera);
 
+            // La ventana ya se pinta con el tema elegido (barra de título y fondo), antes de que cargue la página
+            AplicarTemaVentana(EsOscuro(_ajustes.Actuales.Tema));
+
             await Navegador.EnsureCoreWebView2Async();
 
             // Hay que suscribirse ANTES de navegar, para no perder el primer mensaje (app.lista)
             Navegador.CoreWebView2.WebMessageReceived += Navegador_MensajeRecibido;
+
+            // Los ajustes llegan a la página antes de que se ejecute nada de ella (window.AJUSTES),
+            // así el tema y el estilo se aplican sin parpadeo.
+            string ajustesJson = JsonSerializer.Serialize(_ajustes.Actuales, PuenteJson.Opciones);
+            await Navegador.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync($"window.AJUSTES = {ajustesJson};");
 
             string carpetaWeb = System.IO.Path.Combine(AppContext.BaseDirectory, "wwwroot");
             Navegador.CoreWebView2.SetVirtualHostNameToFolderMapping(
@@ -85,6 +97,7 @@ public partial class MainWindow : Window
         }
 
         _tablonActivo = tablon.Id;
+        await _ajustes.RecordarTablonAsync(tablon.Id); // la próxima vez se abrirá este
         await EnviarListaTablonesAsync();
         EnviarAJs(TipoMensaje.TablonCargar, new TablonCargado(
             tablon.Id,
@@ -96,6 +109,11 @@ public partial class MainWindow : Window
     private async Task<string> TablonInicialAsync()
     {
         var tablones = await _tablones.ListarAsync();
+
+        // El que estaba abierto la última vez, si todavía existe
+        string? ultimo = _ajustes.Actuales.UltimoTablon;
+        if (ultimo is not null && tablones.Any(t => t.Id == ultimo)) return ultimo;
+
         if (tablones.Count > 0) return tablones[0].Id;
 
         var nuevo = await _tablones.CrearAsync("Mi primer tablón");
@@ -114,6 +132,37 @@ public partial class MainWindow : Window
     {
         var notas = await _notas.ListarAsync(EstadoDeVista(vista));
         EnviarAJs(TipoMensaje.ListaNotas, new ListaNotas(vista, notas));
+    }
+
+    // ---------- Tema de la ventana de Windows ----------
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmSetWindowAttribute(IntPtr ventana, int atributo, ref int valor, int tamano);
+
+    // "sistema" significa el tema de Windows, que se lee del registro (0 = oscuro)
+    private static bool EsOscuro(string tema)
+    {
+        if (tema == "oscuro") return true;
+        if (tema != "sistema") return false;
+
+        using var clave = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize");
+        return clave?.GetValue("AppsUseLightTheme") is int valor && valor == 0;
+    }
+
+    // Pone la barra de título, el fondo de la ventana y el fondo de la página mientras carga
+    // del color del tema, para que no se vea ningún destello blanco con el tema oscuro.
+    private void AplicarTemaVentana(bool oscuro)
+    {
+        var fondo = oscuro ? (R: 0x15, G: 0x1a, B: 0x22) : (R: 0xf7, G: 0xf8, B: 0xfa); // el --fondo de cada tema
+        Background = new System.Windows.Media.SolidColorBrush(
+            System.Windows.Media.Color.FromRgb((byte)fondo.R, (byte)fondo.G, (byte)fondo.B));
+        Navegador.DefaultBackgroundColor = System.Drawing.Color.FromArgb(fondo.R, fondo.G, fondo.B);
+
+        IntPtr manejador = new WindowInteropHelper(this).Handle;
+        if (manejador == IntPtr.Zero) return;
+        int valor = oscuro ? 1 : 0;
+        // 20 en Windows 10 (versión 2004 en adelante) y Windows 11; 19 en las versiones anteriores de Windows 10
+        if (DwmSetWindowAttribute(manejador, 20, ref valor, sizeof(int)) != 0)
+            DwmSetWindowAttribute(manejador, 19, ref valor, sizeof(int));
     }
 
     // ---------- JavaScript -> C# ----------
@@ -198,6 +247,25 @@ public partial class MainWindow : Window
                         if (datos is null) break;
                         Debug.WriteLine($"[JS -> C#] lista.pedir: {datos.Vista}");
                         await EnviarListaNotasAsync(datos.Vista);
+                        break;
+                    }
+
+                // ----- Ajustes y ventana -----
+                case TipoMensaje.AjustesGuardar:
+                    {
+                        var cambio = mensaje.Datos.Deserialize<CambioAjustes>(PuenteJson.Opciones);
+                        if (cambio is null) break;
+                        await _ajustes.CambiarAsync(cambio);
+                        Debug.WriteLine(
+                            $"[JS -> C#] ajustes.guardar: tema={_ajustes.Actuales.Tema} estilo={_ajustes.Actuales.Estilo} " +
+                            $"barraOculta={_ajustes.Actuales.BarraOculta} -> guardados");
+                        break;
+                    }
+
+                case TipoMensaje.VentanaTema:
+                    {
+                        var datos = mensaje.Datos.Deserialize<TemaAplicado>(PuenteJson.Opciones);
+                        if (datos is not null) AplicarTemaVentana(datos.Oscuro);
                         break;
                     }
 
