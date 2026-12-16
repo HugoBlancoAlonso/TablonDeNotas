@@ -218,10 +218,11 @@ body {
 }
 /* Barras de desplazamiento de toda la app: finas, redondeadas y del color del tema.
    Siempre visibles pero discretas; se marcan al pasar el ratón y con el color de acento al arrastrarlas.
+   Para cambiar el grosor: el de la barra es (width - 2 x border) = 13 - 8 = 5 px.
    (No se usa scrollbar-width ni scrollbar-color: con ellas el navegador ignora estos estilos.) */
-*::-webkit-scrollbar { width: 14px; height: 14px; }
+*::-webkit-scrollbar { width: 12px; height: 12px; }
 *::-webkit-scrollbar-track {
-  margin: 4px;
+  margin: 3px;
   border-radius: 999px;
   background: color-mix(in srgb, var(--texto) 5%, transparent);
 }
