@@ -79,6 +79,8 @@ public partial class App : Application
         servicios.AddSingleton<NotaServicio>();
         servicios.AddSingleton<TablonServicio>();
         servicios.AddSingleton<AjustesServicio>();
+        servicios.AddSingleton<NotificacionServicio>();
+        servicios.AddSingleton<RecordatorioServicio>();
 
         servicios.AddSingleton<MainWindow>();
     }

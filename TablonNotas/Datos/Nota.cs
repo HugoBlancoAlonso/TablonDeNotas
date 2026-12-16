@@ -27,6 +27,12 @@ public class Nota
     /// <summary>Última modificación, siempre en UTC. La pone C# al guardar.</summary>
     public DateTime Modificada { get; set; } = DateTime.UtcNow;
 
+    /// <summary>Cuándo debe avisar Windows de esta nota (UTC). Null si no tiene recordatorio.</summary>
+    public DateTime? Recordatorio { get; set; }
+
+    /// <summary>Ya se mostró el aviso de este recordatorio. Se pone a false al cambiar la fecha.</summary>
+    public bool RecordatorioAvisado { get; set; }
+
     /// <summary>Dónde está la nota: en su tablón, archivada o en la papelera.</summary>
     public EstadoNota Estado { get; set; } = EstadoNota.Activa;
 

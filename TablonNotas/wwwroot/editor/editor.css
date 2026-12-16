@@ -149,3 +149,28 @@
 .btn-archivar { background: none; border-color: var(--nota-borde-color) !important; color: var(--nota-texto); }
 .editor-pie button:hover { filter: brightness(1.1); }
 .editor-pie :focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
+
+/* Recordatorio de la nota */
+.editor-recordatorio { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 8px; font-size: 13px; }
+.editor-recordatorio label { color: var(--nota-suave); font-weight: 600; }
+.editor-recordatorio input {
+  padding: 3px 8px;
+  border: 1px solid var(--nota-borde-color);
+  border-radius: var(--radio-pequeno);
+  background: color-mix(in srgb, var(--nota-texto) 6%, transparent);
+  color: var(--nota-texto);
+  font: inherit;
+}
+.editor-recordatorio input:focus-visible,
+.editor-recordatorio button:focus-visible { outline: 2px solid var(--acento); outline-offset: 1px; }
+.editor-recordatorio button {
+  padding: 3px 8px;
+  border: 0;
+  border-radius: var(--radio-pequeno);
+  background: none;
+  color: var(--nota-suave);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.editor-recordatorio button:hover { color: var(--nota-texto); }

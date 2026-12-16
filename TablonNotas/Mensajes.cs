@@ -19,7 +19,8 @@ public record NotaDatos(
     string Color,      // "amarilla", "azul", "verde"... (sin el prefijo "nota--")
     string Titulo,
     string Html,       // contenido de la nota con su formato
-    string? Modificada = null);  // fecha ISO 8601; la pone C# al guardar
+    string? Modificada = null,   // fecha ISO 8601; la pone C# al guardar
+    string? Recordatorio = null);  // fecha ISO 8601 en UTC del aviso de Windows, o null si no tiene
 
 /// <summary>
 /// Datos de "nota.papelera", "nota.archivar", "nota.restaurar" y "nota.eliminar".
@@ -110,6 +111,7 @@ public static class TipoMensaje
     public const string ListaNotas = "lista.notas";
     public const string NotaRestaurada = "nota.restaurada";
     public const string NotasResultados = "notas.resultados";
+    public const string NotaDestacar = "nota.destacar";    // abrir el tablón de una nota y señalarla (al pulsar un aviso)
     public const string Error = "error";
 }
 

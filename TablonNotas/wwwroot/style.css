@@ -255,6 +255,7 @@ body {
 .nota p { margin: 0 0 6px; }
 .nota-lista { margin: 0 0 6px; padding-left: 18px; }
 .nota-fecha { margin-top: 8px; color: var(--nota-suave); font-size: 13px; }
+.nota .nota-campana { margin: 2px 0 0; color: var(--nota-suave); font-size: 13px; font-weight: 600; }
 
 /* ---------- Cabecera con acciones ---------- */
 .cabecera {

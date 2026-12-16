@@ -16,5 +16,6 @@ public static class Mapeos
         nota.Color,
         nota.Titulo,
         nota.Html,
-        nota.Modificada.ToString("o")); // fecha ISO 8601 en UTC, por ejemplo 2026-11-29T19:31:25.0000000Z
+        nota.Modificada.ToString("o"), // fecha ISO 8601 en UTC, por ejemplo 2026-11-29T19:31:25.0000000Z
+        nota.Recordatorio is { } aviso ? DateTime.SpecifyKind(aviso, DateTimeKind.Utc).ToString("o") : null);
 }

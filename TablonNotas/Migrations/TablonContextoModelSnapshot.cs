@@ -51,6 +51,12 @@ namespace TablonNotas.Migrations
                     b.Property<DateTime>("Modificada")
                         .HasColumnType("TEXT");
 
+                    b.Property<DateTime?>("Recordatorio")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("RecordatorioAvisado")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("TablonId")
                         .IsRequired()
                         .HasColumnType("TEXT");

@@ -43,6 +43,53 @@ public class NotaServicio(IDbContextFactory<TablonContexto> fabrica)
             nota.Html = datos.Html ?? "";
             nota.Modificada = DateTime.UtcNow;
 
+            // Recordatorio: si cambia la fecha, el aviso vuelve a estar pendiente; si es la misma, se deja como estaba
+            var recordatorio = LeerRecordatorio(datos.Recordatorio);
+            if (recordatorio != nota.Recordatorio)
+            {
+                nota.Recordatorio = recordatorio;
+                nota.RecordatorioAvisado = false;
+            }
+
+            await db.SaveChangesAsync();
+        }
+        finally
+        {
+            _cerrojo.Release();
+        }
+    }
+
+    // La fecha llega como texto ISO 8601 (JavaScript la manda en UTC); se guarda recortada al segundo
+    private static DateTime? LeerRecordatorio(string? texto)
+    {
+        if (string.IsNullOrWhiteSpace(texto)) return null;
+        if (!DateTime.TryParse(texto, System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.AdjustToUniversal | System.Globalization.DateTimeStyles.AssumeUniversal,
+                out var fecha)) return null;
+        return new DateTime(fecha.Ticks - fecha.Ticks % TimeSpan.TicksPerSecond, DateTimeKind.Utc);
+    }
+
+    /// <summary>Las notas activas cuyo recordatorio ya ha llegado y de las que todavía no se ha avisado.</summary>
+    public async Task<List<Nota>> PendientesDeAvisarAsync()
+    {
+        await using var db = await fabrica.CreateDbContextAsync();
+        var ahora = DateTime.UtcNow;
+        return await db.Notas.AsNoTracking()
+            .Where(n => n.Estado == EstadoNota.Activa && n.Recordatorio != null && !n.RecordatorioAvisado && n.Recordatorio <= ahora)
+            .OrderBy(n => n.Recordatorio)
+            .ToListAsync();
+    }
+
+    /// <summary>Apunta que el aviso de esta nota ya se mostró, para que no se repita.</summary>
+    public async Task MarcarAvisadaAsync(string id)
+    {
+        await _cerrojo.WaitAsync();
+        try
+        {
+            await using var db = await fabrica.CreateDbContextAsync();
+            var nota = await db.Notas.FindAsync(id);
+            if (nota is null) return;
+            nota.RecordatorioAvisado = true;
             await db.SaveChangesAsync();
         }
         finally
@@ -201,7 +248,7 @@ public class NotaServicio(IDbContextFactory<TablonContexto> fabrica)
     }
 
     // El texto de una nota sin las etiquetas HTML del formato
-    private static string TextoPlano(string? html)
+    public static string TextoPlano(string? html)
     {
         if (string.IsNullOrEmpty(html)) return "";
         // Los saltos de línea y los finales de párrafo o de elemento de lista separan palabras

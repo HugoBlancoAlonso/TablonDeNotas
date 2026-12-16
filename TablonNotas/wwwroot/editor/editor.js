@@ -1,6 +1,6 @@
 // Editor de notas: ventana que se abre al hacer clic en una nota.
 // El marcado está en editor.html y los estilos en editor.css.
-import { tablon, COLORES, datosCompletos, actualizarContador, normalizarNota, estado } from "../tablon.js";
+import { tablon, COLORES, datosCompletos, actualizarContador, normalizarNota, estado, ponerRecordatorio } from "../tablon.js";
 import { enviar } from "../puente.js";
 import { mostrarAviso } from "../aviso.js";
 
@@ -20,9 +20,21 @@ const campoTitulo = document.getElementById("editor-titulo");
 const metaEditor = document.getElementById("editor-meta");
 const cuerpoEditor = document.getElementById("editor-cuerpo");
 const barraFormato = document.getElementById("editor-barra");
+const campoRecordatorio = document.getElementById("editor-recordatorio");
 const botonEliminar = document.getElementById("editor-eliminar");
 const TEXTO_ELIMINAR = botonEliminar.textContent;
 
+
+// <input type="datetime-local"> trabaja con la hora local escrita como 2026-12-17T09:00
+function aHoraLocal(iso) {
+  if (!iso) return "";
+  const f = new Date(iso);
+  if (isNaN(f)) return "";
+  const dos = (n) => String(n).padStart(2, "0");
+  return `${f.getFullYear()}-${dos(f.getMonth() + 1)}-${dos(f.getDate())}T${dos(f.getHours())}:${dos(f.getMinutes())}`;
+}
+
+document.getElementById("editor-recordatorio-quitar").addEventListener("click", () => { campoRecordatorio.value = ""; });
 
 function horaActual() {
   return new Date().toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" });
@@ -109,6 +121,7 @@ function abrirNota(nota) {
   cuerpoEditor.innerHTML = cuerpo.dataset.vacio ? "" : cuerpo.innerHTML; // nota recién creada: empieza vacía
   colorElegido = COLORES.find((c) => nota.classList.contains(c)) || COLORES[0];
   marcarColor();
+  campoRecordatorio.value = aHoraLocal(nota.dataset.recordatorio);
   metaEditor.textContent =
     (fecha ? fecha.textContent + " · " : "") + "Tablón " + document.querySelector(".titulo").textContent;
   restablecerEliminar();
@@ -130,6 +143,8 @@ function guardarNota() {
   cuerpo.innerHTML = cuerpoEditor.innerHTML;
   delete cuerpo.dataset.vacio;
   COLORES.forEach((c) => nota.classList.toggle(c, c === colorElegido));
+  const fechaAviso = campoRecordatorio.value ? new Date(campoRecordatorio.value) : null;
+  ponerRecordatorio(nota, fechaAviso && !isNaN(fechaAviso) ? fechaAviso.toISOString() : null);
   nota.querySelector(".nota-fecha").textContent = "Hoy · " + horaActual();
   notaEditada(nota);
   editor.close();

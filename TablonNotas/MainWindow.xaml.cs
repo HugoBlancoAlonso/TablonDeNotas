@@ -22,6 +22,7 @@ public partial class MainWindow : Window
     private readonly NotaServicio _notas;
     private readonly TablonServicio _tablones;
     private readonly AjustesServicio _ajustes;
+    private readonly RecordatorioServicio _recordatorios;
     private readonly ILogger<MainWindow> _log;
 
     // Tablón que está abierto en la página
@@ -32,13 +33,18 @@ public partial class MainWindow : Window
         NotaServicio notas,
         TablonServicio tablones,
         AjustesServicio ajustes,
+        RecordatorioServicio recordatorios,
         ILogger<MainWindow> log)
     {
         _fabrica = fabrica;
         _notas = notas;
         _tablones = tablones;
         _ajustes = ajustes;
+        _recordatorios = recordatorios;
         _log = log;
+
+        // Al pulsar el aviso de Windows de una nota, se trae la ventana al frente y se abre esa nota
+        _recordatorios.NotaPulsada += async nota => await MostrarNotaAsync(nota);
 
         InitializeComponent();
         Loaded += MainWindow_Loaded;
@@ -76,6 +82,7 @@ public partial class MainWindow : Window
                 "app.local", carpetaWeb, CoreWebView2HostResourceAccessKind.Allow);
 
             Navegador.CoreWebView2.Navigate("https://app.local/index.html");
+            _recordatorios.Iniciar(); // la base de datos ya está lista: se empieza a vigilar los recordatorios
             _log.LogInformation("Ventana iniciada (base de datos: {Ruta})", TablonContexto.RutaBase);
         }
         catch (Exception ex)
@@ -120,6 +127,23 @@ public partial class MainWindow : Window
             tablon.Id,
             tablon.Nombre,
             tablon.Notas.Select(n => n.ADatos()).ToList()));
+    }
+
+    // Trae la ventana al frente, abre el tablón de la nota y la señala
+    private async Task MostrarNotaAsync(Nota nota)
+    {
+        try
+        {
+            if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+            Show();
+            Activate();
+            await AbrirTablonAsync(nota.TablonId);
+            EnviarAJs(TipoMensaje.NotaDestacar, new AccionNota(nota.Id));
+        }
+        catch (Exception ex)
+        {
+            _log.LogError(ex, "No se pudo abrir la nota {Id} desde su aviso", nota.Id);
+        }
     }
 
     // El primer tablón de la lista; si no hay ninguno, se crea uno

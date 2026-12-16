@@ -156,6 +156,7 @@ export function datosCompletos(nota) {
     tablonId: tablon.dataset.id || "ideas-de-la-app",
     color: clase.replace("nota--", ""),
     titulo: nota.querySelector(".nota-titulo").textContent,
+    recordatorio: nota.dataset.recordatorio || null, // fecha ISO en UTC, o null
     html: !cuerpo || cuerpo.dataset.vacio ? "" : cuerpo.innerHTML, // una nota recién creada está vacía
   };
 }
@@ -440,8 +441,31 @@ export function dibujarNota(datos) {
   fecha.textContent = etiquetaFecha(datos.modificada);
 
   nota.append(titulo, cuerpo, fecha);
+  ponerRecordatorio(nota, datos.recordatorio);
   tablon.appendChild(nota);
   return nota;
+}
+
+// El texto de un recordatorio, en la hora local: "17 dic, 09:00"
+export function etiquetaRecordatorio(iso) {
+  return new Date(iso).toLocaleString("es-ES", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+}
+
+// Pone o quita el recordatorio de una nota y su campana en el tablón
+export function ponerRecordatorio(nota, iso) {
+  let campana = nota.querySelector(".nota-campana");
+  if (!iso || isNaN(new Date(iso))) {
+    delete nota.dataset.recordatorio;
+    if (campana) campana.remove();
+    return;
+  }
+  nota.dataset.recordatorio = iso;
+  if (!campana) {
+    campana = document.createElement("p");
+    campana.className = "nota-campana";
+    nota.append(campana);
+  }
+  campana.textContent = "🔔 " + etiquetaRecordatorio(iso);
 }
 
 // Sustituye lo que haya en el tablón por lo que manda C#
