@@ -1,13 +1,12 @@
-﻿using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Logging;
-using Microsoft.Web.WebView2.Core;
-using Microsoft.Win32;
-using System.Diagnostics;
-using System.IO;
+﻿using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Interop;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using Microsoft.Web.WebView2.Core;
+using Microsoft.Win32;
 using TablonNotas.Datos;
 using TablonNotas.Servicios;
 
@@ -72,6 +71,11 @@ public partial class MainWindow : Window
         _recordatorios.NotaPulsada += async nota => await MostrarNotaAsync(nota);
 
         InitializeComponent();
+
+        // Con menos ancho que esto las notas quedarían fuera de la vista; con el tamaño recordado se abre como se cerró
+        MinWidth = 900;
+        MinHeight = 560;
+        RestaurarPosicion();
         Loaded += MainWindow_Loaded;
     }
 
@@ -214,7 +218,7 @@ public partial class MainWindow : Window
             await AbrirTablonAsync(string.IsNullOrEmpty(_tablonActivo) ? await TablonInicialAsync() : _tablonActivo);
             ResultadoDeCopia(true, $"Copia importada: {resumen.Tablones} tablones y {resumen.Notas} notas.");
         }
-        catch (InvalidDataException ex)
+        catch (System.IO.InvalidDataException ex)
         {
             ResultadoDeCopia(false, ex.Message); // el archivo no es una copia válida: el mensaje ya es claro
         }
@@ -225,9 +229,57 @@ public partial class MainWindow : Window
         }
     }
 
+    // ---------- Posición y tamaño de la ventana ----------
+    private void RestaurarPosicion()
+    {
+        var p = _ajustes.Actuales.Ventana;
+        if (p is null) return;
+        if (!double.IsFinite(p.Izquierda) || !double.IsFinite(p.Arriba) || !double.IsFinite(p.Ancho) || !double.IsFinite(p.Alto)) return;
+        if (p.Ancho < MinWidth || p.Alto < MinHeight) return;
+
+        // Si estaba en un monitor que ya no está conectado, no se usa: la ventana se abriría fuera de la pantalla
+        var pantallas = new Rect(SystemParameters.VirtualScreenLeft, SystemParameters.VirtualScreenTop,
+                                 SystemParameters.VirtualScreenWidth, SystemParameters.VirtualScreenHeight);
+        var visible = Rect.Intersect(pantallas, new Rect(p.Izquierda, p.Arriba, p.Ancho, p.Alto));
+        if (visible.IsEmpty || visible.Width < 200 || visible.Height < 100) return;
+
+        WindowStartupLocation = WindowStartupLocation.Manual;
+        Left = p.Izquierda;
+        Top = p.Arriba;
+        Width = p.Ancho;
+        Height = p.Alto;
+        if (p.Maximizada) WindowState = WindowState.Maximized;
+    }
+
+    private void GuardarPosicion()
+    {
+        try
+        {
+            // Maximizada o minimizada, lo que se recuerda es el tamaño "normal" (RestoreBounds)
+            var r = WindowState == WindowState.Normal ? new Rect(Left, Top, Width, Height) : RestoreBounds;
+            if (r.IsEmpty) return;
+            var posicion = new PosicionVentana
+            {
+                Izquierda = r.Left,
+                Arriba = r.Top,
+                Ancho = r.Width,
+                Alto = r.Height,
+                Maximizada = WindowState == WindowState.Maximized,
+            };
+            // En un hilo aparte: esperar aquí un guardado asíncrono en el hilo de la ventana podría bloquearse
+            Task.Run(() => _ajustes.GuardarVentanaAsync(posicion)).GetAwaiter().GetResult();
+        }
+        catch (Exception ex)
+        {
+            _log.LogWarning(ex, "No se pudo recordar la posición de la ventana"); // no es motivo para impedir que se cierre
+        }
+    }
+
     // Cierra la ventana (la X): si está activado, la app no termina, sigue en la bandeja para avisar de los recordatorios
     protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
     {
+        GuardarPosicion(); // al cerrar del todo y también al esconder la ventana en la bandeja
+
         if (!_saliendo && _ajustes.Actuales.CerrarABandeja)
         {
             e.Cancel = true;

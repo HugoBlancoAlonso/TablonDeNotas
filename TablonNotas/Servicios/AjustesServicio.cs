@@ -3,6 +3,16 @@ using System.Text.Json;
 
 namespace TablonNotas.Servicios;
 
+/// <summary>Dónde estaba la ventana al cerrar la app, en unidades de WPF (independientes de la escala de pantalla).</summary>
+public class PosicionVentana
+{
+    public double Izquierda { get; set; }
+    public double Arriba { get; set; }
+    public double Ancho { get; set; }
+    public double Alto { get; set; }
+    public bool Maximizada { get; set; }
+}
+
 /// <summary>Las preferencias del usuario. Se guardan en %LocalAppData%\TablonNotas\ajustes.json</summary>
 public class Ajustes
 {
@@ -11,6 +21,7 @@ public class Ajustes
     public bool BarraOculta { get; set; }             // barra lateral oculta
     public bool CerrarABandeja { get; set; } = true;  // al cerrar la ventana, la app sigue en la bandeja (para los recordatorios)
     public string? UltimoTablon { get; set; }         // el tablón que estaba abierto la última vez
+    public PosicionVentana? Ventana { get; set; }     // posición y tamaño de la ventana al cerrar
 }
 
 /// <summary>Lee y guarda los ajustes en un archivo JSON.</summary>
@@ -54,6 +65,13 @@ public class AjustesServicio
         if (cambio.Estilo is "clasico" or "moderno") Actuales.Estilo = cambio.Estilo;
         if (cambio.BarraOculta is bool oculta) Actuales.BarraOculta = oculta;
         if (cambio.CerrarABandeja is bool bandeja) Actuales.CerrarABandeja = bandeja;
+        await GuardarAsync();
+    }
+
+    /// <summary>Recuerda dónde está la ventana, para abrirla igual la próxima vez.</summary>
+    public async Task GuardarVentanaAsync(PosicionVentana posicion)
+    {
+        Actuales.Ventana = posicion;
         await GuardarAsync();
     }
 

@@ -56,12 +56,12 @@ alRecibir("exportar.preparar", async () => {
     return;
   }
 
-  // Hasta dónde llegan las notas, en celdas. Se usa la posición real (colIdeal), no la que se ajustó al ancho de la ventana
+  // Hasta dónde llegan las notas, en celdas. Las notas mantienen su celda sea cual sea el ancho de la ventana
   const celda = parseFloat(getComputedStyle(raiz).getPropertyValue("--celda"));
   let columnas = 0;
   let filas = 0;
   for (const nota of notas) {
-    const col = nota.dataset.colIdeal ? Number(nota.dataset.colIdeal) : numero(nota, "--col");
+    const col = numero(nota, "--col");
     columnas = Math.max(columnas, col - 1 + numero(nota, "--ancho"));
     filas = Math.max(filas, numero(nota, "--fila") - 1 + numero(nota, "--alto"));
   }
@@ -71,7 +71,7 @@ alRecibir("exportar.preparar", async () => {
   raiz.dataset.exportando = "true"; // ver style.css: sin barra lateral, sin botones, tablón a tamaño completo
   seguridad = setTimeout(salirDelModoExportar, 60000); // por si C# no contestara nunca, la página no se queda así
 
-  // Se espera a que la página se redibuje y a que las notas vuelvan a su sitio real tras el cambio de ancho
+  // Se espera a que la página se redibuje con el nuevo tamaño
   window.scrollTo(0, 0);
   await siguienteFotograma();
   await siguienteFotograma();

@@ -29,6 +29,9 @@ export const COLORES = [
 let contadorColor = 0;
 
 // Lee el tamaño de celda de la variable CSS --celda (en píxeles)
+// La cuadrícula imaginaria: las notas mantienen su celda aunque la ventana sea más estrecha (el tablón se desplaza)
+const COLUMNAS_MAX = 200;
+
 function tamanoCelda() {
   return parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--celda"));
 }
@@ -43,9 +46,7 @@ function celdaDesdeRaton(evento) {
   let col = Math.floor(x / celda) + 1;
   const fila = Math.floor(y / celda) + 1;
 
-  // Evita que la nota se salga por la derecha
-  const columnasTotales = Math.floor(tablon.clientWidth / celda);
-  col = Math.max(1, Math.min(col, columnasTotales - ANCHO_NOTA + 1));
+  col = Math.max(1, Math.min(col, COLUMNAS_MAX - ANCHO_NOTA + 1));
 
   return { col, fila };
 }
@@ -125,7 +126,6 @@ const botonesVista = document.querySelectorAll(".vista");
 botonesVista.forEach((boton) => {
   boton.addEventListener("click", () => {
     tablon.dataset.vista = boton.dataset.vista;
-    ajustarAlAncho();
     botonesVista.forEach((b) => b.setAttribute("aria-pressed", String(b === boton)));
   });
 });
@@ -152,7 +152,6 @@ export function datosCompletos(nota) {
   const clase = COLORES.find((c) => nota.classList.contains(c)) || COLORES[0];
   return {
     ...datosNota(nota),
-    col: nota.dataset.colIdeal ? Number(nota.dataset.colIdeal) : numero(nota, "--col"), // la posición real, no la ajustada
     tablonId: tablon.dataset.id || "ideas-de-la-app",
     color: clase.replace("nota--", ""),
     titulo: nota.querySelector(".nota-titulo").textContent,
@@ -170,8 +169,7 @@ function notaMovida(nota) {
 function destinoDeArrastre(dx, dy) {
   const celda = tamanoCelda();
   const { col, fila, ancho } = arrastre.datos;
-  const columnasTotales = Math.floor(tablon.clientWidth / celda);
-  const maxCol = Math.max(1, columnasTotales - ancho + 1);
+  const maxCol = COLUMNAS_MAX - ancho + 1;
   return {
     col: Math.max(1, Math.min(col + Math.round(dx / celda), maxCol)),
     fila: Math.max(1, fila + Math.round(dy / celda)),
@@ -253,7 +251,6 @@ function terminarArrastre(evento) {
 
   // Si se cancela el gesto (pointercancel), la nota vuelve a su sitio
   if (evento.type === "pointerup" && destino) {
-    delete nota.dataset.colIdeal; // ya no hay posición "ideal": manda la que ha elegido el usuario
     nota.style.setProperty("--col", destino.col);
     nota.style.setProperty("--fila", destino.fila);
     notaMovida(nota);
@@ -299,7 +296,7 @@ function notaRedimensionada(nota) {
 function destinoDeRedimension(dx, dy) {
   const celda = tamanoCelda();
   const { zona, datos } = redimension;
-  const columnasTotales = Math.floor(tablon.clientWidth / celda);
+  const columnasTotales = COLUMNAS_MAX;
   let { col, fila, ancho, alto } = datos;
   const derecha = col + ancho; // el borde opuesto queda fijo al tirar de la izquierda
   const abajo = fila + alto;
@@ -371,7 +368,6 @@ function terminarRedimension(evento) {
   const nuevos = datosNota(nota);
   if (nuevos.col !== datos.col || nuevos.fila !== datos.fila ||
       nuevos.ancho !== datos.ancho || nuevos.alto !== datos.alto) {
-    delete nota.dataset.colIdeal; // ya no hay posición "ideal"
     notaRedimensionada(nota);
     actualizarContador();
   }
@@ -474,36 +470,14 @@ export function cargarTablon(datos) {
   document.querySelector(".titulo").textContent = datos.nombre;
   tablon.querySelectorAll(".nota").forEach((nota) => nota.remove());
   datos.notas.forEach(dibujarNota);
-  ajustarAlAncho();
   actualizarContador();
 }
-
-// ---------- Mantener las notas dentro del ancho visible ----------
-// Si la ventana es más estrecha que cuando se colocó una nota (o la barra lateral está abierta),
-// la nota se acerca al borde derecho para no salirse y no hace falta una barra de desplazamiento horizontal.
-// Su posición original se recuerda (data-col-ideal) y se recupera al ensanchar la ventana.
-function ajustarAlAncho() {
-  if (arrastre || redimension || tablon.dataset.vista === "lista") return;
-  if (tablon.clientWidth === 0) return; // el tablón está oculto (Archivo o Papelera)
-  const columnas = Math.floor(tablon.clientWidth / tamanoCelda());
-  tablon.querySelectorAll(".nota").forEach((nota) => {
-    const actual = numero(nota, "--col");
-    const ideal = nota.dataset.colIdeal ? Number(nota.dataset.colIdeal) : actual;
-    const ancho = numero(nota, "--ancho");
-    const col = Math.max(1, Math.min(ideal, columnas - ancho + 1));
-    if (col !== actual) nota.style.setProperty("--col", col);
-    if (col !== ideal) nota.dataset.colIdeal = ideal;
-    else delete nota.dataset.colIdeal;
-  });
-}
-new ResizeObserver(ajustarAlAncho).observe(tablon);
 
 // Una nota que vuelve al tablón (por ejemplo, con "Deshacer") se dibuja de nuevo si es del tablón abierto
 export function restaurarNota(datos) {
   if (datos.tablonId !== tablon.dataset.id) return;
   if (tablon.querySelector('.nota[data-id="' + CSS.escape(datos.id) + '"]')) return;
   dibujarNota(datos);
-  ajustarAlAncho();
   actualizarContador();
 }
 
