@@ -8,6 +8,7 @@ import "./busqueda.js";
 import "./tema.js";
 import "./ajustes/ajustes.js";
 import "./atajos.js";
+import "./exportar.js";
 import { enviar, alRecibir } from "./puente.js";
 
 console.log("Tablón de notas cargado");
@@ -15,6 +16,11 @@ console.log("Tablón de notas cargado");
 // Primero se dice qué hacer con lo que llegue de C#, y solo después se avisa de que estamos listos
 alRecibir("tablon.cargar", cargarTablon);
 alRecibir("nota.restaurada", restaurarNota);
+// "Nueva nota" desde el menú del icono de la bandeja
+alRecibir("nota.nueva", () => {
+  cerrarVista();
+  document.getElementById("btn-nueva-nota").click();
+});
 // Al pulsar el aviso de Windows de una nota: se sale de Archivo/Papelera/búsqueda si hacía falta y se señala la nota
 alRecibir("nota.destacar", (datos) => {
   cerrarVista();

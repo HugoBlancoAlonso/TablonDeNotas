@@ -40,6 +40,27 @@
 			</div>
 		</fieldset>
 
+		<fieldset class="ajuste">
+			<legend>Ventana</legend>
+			<label class="ajuste-casilla">
+				<input type="checkbox" name="cerrar-bandeja">
+					<span>
+						Al cerrar la ventana, seguir en la bandeja del sistema
+						<small class="ajuste-ayuda">Así los recordatorios te avisan aunque no tengas el tablón abierto. Para cerrarlo del todo, usa «Salir» en el menú del icono.</small>
+					</span>
+				</label>
+		</fieldset>
+
+		<fieldset class="ajuste">
+			<legend>Copia de seguridad</legend>
+			<p class="ajuste-ayuda">Guarda todos tus tablones y notas en un archivo, o recupéralos desde uno. Al importar no se borra nada: se añade lo que falta y se actualiza lo que ya existe.</p>
+			<div class="ajuste-botones">
+				<button class="btn-secundario" id="copia-exportar" type="button">Exportar…</button>
+				<button class="btn-secundario" id="copia-importar" type="button">Importar…</button>
+			</div>
+			<p class="ajuste-estado" id="copia-estado" role="status"></p>
+		</fieldset>
+
 		<section class="ajuste" aria-labelledby="atajos-titulo">
 			<h3 class="ajuste-titulo" id="atajos-titulo">Atajos de teclado</h3>
 			<dl class="atajos">

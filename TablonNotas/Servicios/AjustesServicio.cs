@@ -9,6 +9,7 @@ public class Ajustes
     public string Tema { get; set; } = "sistema";     // "claro", "oscuro" o "sistema" (el de Windows)
     public string Estilo { get; set; } = "clasico";   // "clasico" o "moderno"
     public bool BarraOculta { get; set; }             // barra lateral oculta
+    public bool CerrarABandeja { get; set; } = true;  // al cerrar la ventana, la app sigue en la bandeja (para los recordatorios)
     public string? UltimoTablon { get; set; }         // el tablón que estaba abierto la última vez
 }
 
@@ -52,6 +53,7 @@ public class AjustesServicio
         if (cambio.Tema is "claro" or "oscuro" or "sistema") Actuales.Tema = cambio.Tema;
         if (cambio.Estilo is "clasico" or "moderno") Actuales.Estilo = cambio.Estilo;
         if (cambio.BarraOculta is bool oculta) Actuales.BarraOculta = oculta;
+        if (cambio.CerrarABandeja is bool bandeja) Actuales.CerrarABandeja = bandeja;
         await GuardarAsync();
     }
 

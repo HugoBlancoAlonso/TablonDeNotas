@@ -11,7 +11,7 @@ public class NotaServicio(IDbContextFactory<TablonContexto> fabrica)
 {
     // Solo una operación de escritura a la vez, y en el orden en que llegaron:
     // así, dos guardados seguidos de la misma nota no se pisan.
-    private static readonly SemaphoreSlim _cerrojo = new(1, 1);
+    internal static readonly SemaphoreSlim _cerrojo = new(1, 1); // internal: CopiaServicio lo comparte al importar
 
     /// <summary>Guarda la nota: si no existe la crea, y si ya existe actualiza sus datos.</summary>
     public async Task GuardarAsync(NotaDatos datos)

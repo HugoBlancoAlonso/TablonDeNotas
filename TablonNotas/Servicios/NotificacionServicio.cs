@@ -1,18 +1,25 @@
-﻿using System.Windows;
-
-namespace TablonNotas.Servicios;
+﻿namespace TablonNotas.Servicios;
 
 /// <summary>
-/// Muestra avisos en el centro de notificaciones de Windows.
-/// Usa el icono de la zona de notificaciones (NotifyIcon): es la forma más sencilla de hacerlo
-/// en una app que no está instalada con MSIX. En el paso del icono en la bandeja se le añadirá un menú.
+/// El icono de la app junto al reloj de Windows (la "bandeja del sistema"), con su menú,
+/// y los avisos que Windows muestra desde él. Mientras el icono existe, la app puede seguir
+/// funcionando con la ventana cerrada y avisar de los recordatorios.
 /// </summary>
 public sealed class NotificacionServicio : IDisposable
 {
     private System.Windows.Forms.NotifyIcon? _icono;
     private Action? _alPulsar;
 
-    /// <summary>Muestra un aviso. Si el usuario lo pulsa, se ejecuta alPulsar. Se puede llamar desde cualquier hilo.</summary>
+    // Lo que pasa cuando el usuario elige algo en el menú del icono; lo conecta MainWindow
+    public event Action? AbrirSolicitado;
+    public event Action? NuevaNotaSolicitada;
+    public event Action? SalirSolicitado;
+
+    /// <summary>Pone el icono en la bandeja. Se puede llamar varias veces: solo se crea una vez.</summary>
+    public void Iniciar()
+        => System.Windows.Application.Current.Dispatcher.Invoke(() => _icono ??= CrearIcono());
+
+    /// <summary>Muestra un aviso de Windows. Si el usuario lo pulsa, se ejecuta alPulsar. Vale desde cualquier hilo.</summary>
     public void Mostrar(string titulo, string texto, Action? alPulsar = null)
     {
         System.Windows.Application.Current.Dispatcher.Invoke(() =>
@@ -26,18 +33,41 @@ public sealed class NotificacionServicio : IDisposable
 
     private System.Windows.Forms.NotifyIcon CrearIcono()
     {
-        System.Drawing.Icon icono;
+        System.Drawing.Icon imagen;
         try
         {
             // El icono del propio programa; si no se puede leer, uno genérico de Windows
-            icono = System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath ?? "") ?? System.Drawing.SystemIcons.Application;
+            imagen = System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath ?? "") ?? System.Drawing.SystemIcons.Application;
         }
         catch (Exception)
         {
-            icono = System.Drawing.SystemIcons.Application;
+            imagen = System.Drawing.SystemIcons.Application;
         }
 
-        var nuevo = new System.Windows.Forms.NotifyIcon { Icon = icono, Text = "Tablón de notas", Visible = true };
+        var menu = new System.Windows.Forms.ContextMenuStrip();
+        var abrir = new System.Windows.Forms.ToolStripMenuItem("Abrir Tablón de notas")
+        {
+            Font = new System.Drawing.Font(System.Windows.Forms.SystemInformation.MenuFont, System.Drawing.FontStyle.Bold) // la acción principal, en negrita
+        };
+        abrir.Click += (_, _) => AbrirSolicitado?.Invoke();
+        var nueva = new System.Windows.Forms.ToolStripMenuItem("Nueva nota");
+        nueva.Click += (_, _) => NuevaNotaSolicitada?.Invoke();
+        var salir = new System.Windows.Forms.ToolStripMenuItem("Salir");
+        salir.Click += (_, _) => SalirSolicitado?.Invoke();
+        menu.Items.AddRange([abrir, nueva, new System.Windows.Forms.ToolStripSeparator(), salir]);
+
+        var nuevo = new System.Windows.Forms.NotifyIcon
+        {
+            Icon = imagen,
+            Text = "Tablón de notas",
+            ContextMenuStrip = menu,
+            Visible = true,
+        };
+        // Un clic con el botón izquierdo abre la ventana; el derecho muestra el menú (lo hace Windows)
+        nuevo.MouseClick += (_, e) =>
+        {
+            if (e.Button == System.Windows.Forms.MouseButtons.Left) AbrirSolicitado?.Invoke();
+        };
         nuevo.BalloonTipClicked += (_, _) => _alPulsar?.Invoke();
         return nuevo;
     }
@@ -49,6 +79,7 @@ public sealed class NotificacionServicio : IDisposable
     {
         if (_icono is null) return;
         _icono.Visible = false; // si no, el icono se queda en la bandeja hasta que se pasa el ratón por encima
+        _icono.ContextMenuStrip?.Dispose();
         _icono.Dispose();
         _icono = null;
     }

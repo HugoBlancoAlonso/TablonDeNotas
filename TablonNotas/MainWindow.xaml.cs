@@ -1,12 +1,13 @@
-﻿using System.Diagnostics;
+﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using Microsoft.Web.WebView2.Core;
+using Microsoft.Win32;
+using System.Diagnostics;
+using System.IO;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Interop;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Logging;
-using Microsoft.Web.WebView2.Core;
-using Microsoft.Win32;
 using TablonNotas.Datos;
 using TablonNotas.Servicios;
 
@@ -23,6 +24,10 @@ public partial class MainWindow : Window
     private readonly TablonServicio _tablones;
     private readonly AjustesServicio _ajustes;
     private readonly RecordatorioServicio _recordatorios;
+    private readonly NotificacionServicio _bandeja;
+    private readonly CopiaServicio _copias;
+    private bool _saliendo;          // true cuando se elige "Salir": entonces cerrar la ventana cierra la app de verdad
+    private bool _avisoBandejaDado;  // el aviso "sigue en la bandeja" se da una sola vez por sesión
     private readonly ILogger<MainWindow> _log;
 
     // Tablón que está abierto en la página
@@ -34,6 +39,8 @@ public partial class MainWindow : Window
         TablonServicio tablones,
         AjustesServicio ajustes,
         RecordatorioServicio recordatorios,
+        NotificacionServicio bandeja,
+        CopiaServicio copias,
         ILogger<MainWindow> log)
     {
         _fabrica = fabrica;
@@ -41,7 +48,25 @@ public partial class MainWindow : Window
         _tablones = tablones;
         _ajustes = ajustes;
         _recordatorios = recordatorios;
+        _bandeja = bandeja;
+        _copias = copias;
         _log = log;
+
+        // Si Windows se apaga o se cierra la sesión, la app no debe quedarse en la bandeja impidiéndolo
+        Application.Current.SessionEnding += (_, _) => _saliendo = true;
+
+        // Menú del icono de la bandeja
+        _bandeja.AbrirSolicitado += MostrarVentana;
+        _bandeja.NuevaNotaSolicitada += () =>
+        {
+            MostrarVentana();
+            if (Navegador.CoreWebView2 is not null) EnviarAJs(TipoMensaje.NotaNueva, new { });
+        };
+        _bandeja.SalirSolicitado += () =>
+        {
+            _saliendo = true;
+            Close();
+        };
 
         // Al pulsar el aviso de Windows de una nota, se trae la ventana al frente y se abre esa nota
         _recordatorios.NotaPulsada += async nota => await MostrarNotaAsync(nota);
@@ -82,6 +107,7 @@ public partial class MainWindow : Window
                 "app.local", carpetaWeb, CoreWebView2HostResourceAccessKind.Allow);
 
             Navegador.CoreWebView2.Navigate("https://app.local/index.html");
+            _bandeja.Iniciar(); // el icono junto al reloj de Windows
             _recordatorios.Iniciar(); // la base de datos ya está lista: se empieza a vigilar los recordatorios
             _log.LogInformation("Ventana iniciada (base de datos: {Ruta})", TablonContexto.RutaBase);
         }
@@ -129,14 +155,108 @@ public partial class MainWindow : Window
             tablon.Notas.Select(n => n.ADatos()).ToList()));
     }
 
+    // ---------- Copias de seguridad ----------
+    private const string FiltroCopias = "Copia de Tablón de notas (*.json)|*.json|Todos los archivos (*.*)|*.*";
+
+    private void ResultadoDeCopia(bool ok, string mensaje)
+        => EnviarAJs(TipoMensaje.CopiaResultado, new ResultadoCopia(ok, mensaje));
+
+    private async Task ExportarCopiaAsync()
+    {
+        var dialogo = new SaveFileDialog
+        {
+            Title = "Guardar copia de seguridad",
+            Filter = FiltroCopias,
+            FileName = $"TablonNotas-copia-{DateTime.Now:yyyy-MM-dd}.json",
+            DefaultExt = ".json",
+            AddExtension = true,
+            OverwritePrompt = true,
+        };
+        if (dialogo.ShowDialog(this) != true) return; // canceló: no hay nada que avisar
+
+        try
+        {
+            var resumen = await _copias.ExportarAsync(dialogo.FileName);
+            ResultadoDeCopia(true, $"Copia guardada: {resumen.Tablones} tablones y {resumen.Notas} notas.");
+        }
+        catch (Exception ex)
+        {
+            _log.LogError(ex, "No se pudo exportar la copia a {Ruta}", dialogo.FileName);
+            ResultadoDeCopia(false, "No se pudo guardar la copia: " + ex.Message);
+        }
+    }
+
+    private async Task ImportarCopiaAsync()
+    {
+        var dialogo = new OpenFileDialog
+        {
+            Title = "Elegir copia de seguridad",
+            Filter = FiltroCopias,
+            CheckFileExists = true,
+        };
+        if (dialogo.ShowDialog(this) != true) return;
+
+        try
+        {
+            var copia = await _copias.LeerAsync(dialogo.FileName);
+            int notas = copia.Tablones.Sum(t => t.Notas?.Count ?? 0);
+
+            var respuesta = MessageBox.Show(this,
+                $"La copia tiene {copia.Tablones.Count} tablones y {notas} notas.\n\n" +
+                "Se añadirán a lo que ya tienes. Los tablones y las notas que ya existan se actualizarán con los de la copia. " +
+                "No se borra nada.\n\n¿Importar?",
+                "Importar copia de seguridad", MessageBoxButton.YesNo, MessageBoxImage.Question);
+            if (respuesta != MessageBoxResult.Yes) return;
+
+            var resumen = await _copias.ImportarAsync(copia);
+
+            // La página vuelve a cargar la lista de tablones y el tablón abierto, con lo nuevo
+            await AbrirTablonAsync(string.IsNullOrEmpty(_tablonActivo) ? await TablonInicialAsync() : _tablonActivo);
+            ResultadoDeCopia(true, $"Copia importada: {resumen.Tablones} tablones y {resumen.Notas} notas.");
+        }
+        catch (InvalidDataException ex)
+        {
+            ResultadoDeCopia(false, ex.Message); // el archivo no es una copia válida: el mensaje ya es claro
+        }
+        catch (Exception ex)
+        {
+            _log.LogError(ex, "No se pudo importar la copia {Ruta}", dialogo.FileName);
+            ResultadoDeCopia(false, "No se pudo importar la copia: " + ex.Message);
+        }
+    }
+
+    // Cierra la ventana (la X): si está activado, la app no termina, sigue en la bandeja para avisar de los recordatorios
+    protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
+    {
+        if (!_saliendo && _ajustes.Actuales.CerrarABandeja)
+        {
+            e.Cancel = true;
+            Hide();
+            if (!_avisoBandejaDado)
+            {
+                _avisoBandejaDado = true;
+                _bandeja.Mostrar("Tablón de notas sigue abierto",
+                    "Está en la bandeja del sistema para avisarte de tus recordatorios. Para cerrarlo del todo, usa «Salir» en el menú de su icono.");
+            }
+            return;
+        }
+        base.OnClosing(e);
+    }
+
+    // Trae la ventana al frente (desde la bandeja, o si estaba minimizada u oculta)
+    private void MostrarVentana()
+    {
+        Show();
+        if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+        Activate();
+    }
+
     // Trae la ventana al frente, abre el tablón de la nota y la señala
     private async Task MostrarNotaAsync(Nota nota)
     {
         try
         {
-            if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
-            Show();
-            Activate();
+            MostrarVentana();
             await AbrirTablonAsync(nota.TablonId);
             EnviarAJs(TipoMensaje.NotaDestacar, new AccionNota(nota.Id));
         }
@@ -307,6 +427,30 @@ public partial class MainWindow : Window
                     {
                         var datos = mensaje.Datos.Deserialize<TemaAplicado>(PuenteJson.Opciones);
                         if (datos is not null) AplicarTemaVentana(datos.Oscuro);
+                        break;
+                    }
+
+                // ----- Copias de seguridad -----
+                case TipoMensaje.CopiaExportar:
+                    await ExportarCopiaAsync();
+                    break;
+
+                case TipoMensaje.CopiaImportar:
+                    await ImportarCopiaAsync();
+                    break;
+
+                // ----- Exportar el tablón a imagen o PDF -----
+                case TipoMensaje.TablonExportar:
+                    {
+                        var datos = mensaje.Datos.Deserialize<PedirExportar>(PuenteJson.Opciones);
+                        if (datos is not null) await ExportarTablonAsync(datos);
+                        break;
+                    }
+
+                case TipoMensaje.ExportarMedidas:
+                    {
+                        var datos = mensaje.Datos.Deserialize<MedidasExport>(PuenteJson.Opciones);
+                        if (datos is not null) _medidasExportacion?.TrySetResult(datos);
                         break;
                     }
 

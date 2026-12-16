@@ -623,3 +623,68 @@ mark {
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
+
+/* ---------- Exportar el tablón ---------- */
+.btn-exportar {
+  padding: 8px 16px;
+  border: 1px solid var(--borde);
+  border-radius: var(--radio-boton, 999px);
+  background: var(--campo);
+  color: var(--texto);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.btn-exportar:hover { background: var(--activo); }
+.btn-exportar:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
+
+.exportar {
+  width: min(420px, 92vw);
+  padding: 20px 24px;
+  border: 1px solid var(--borde);
+  border-radius: calc(var(--radio-nota) + 4px);
+  background: var(--campo);
+  color: var(--texto);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+}
+.exportar::backdrop { background: rgba(15, 20, 30, 0.45); }
+.exportar h2 { margin: 0; font-size: var(--tam-titulo); }
+.exportar-ayuda { margin: 4px 0 14px; color: var(--suave); }
+.exportar-formatos { display: grid; gap: 8px; }
+.exportar-formato {
+  display: grid;
+  gap: 2px;
+  padding: 12px 14px;
+  border: 1px solid var(--borde);
+  border-radius: var(--radio-control);
+  background: var(--fondo);
+  color: var(--texto);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.exportar-formato span { color: var(--suave); font-size: 13px; }
+.exportar-formato:hover { border-color: var(--acento); }
+.exportar-formato:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
+.exportar-pie { display: flex; justify-content: flex-end; margin-top: 14px; }
+.exportar-cancelar { padding: 7px 14px; border: 0; background: none; color: var(--suave); font: inherit; font-weight: 600; cursor: pointer; }
+.exportar-cancelar:hover { color: var(--texto); }
+
+/* Mientras se captura (imagen o PDF): sin barra lateral ni botones, y el tablón entero a su tamaño real */
+:root[data-exportando], :root[data-exportando] body { height: auto; overflow: visible; }
+:root[data-exportando] *, :root[data-exportando] *::before, :root[data-exportando] *::after {
+  transition: none !important;
+  animation: none !important;
+}
+:root[data-exportando] .app { display: block; height: auto; overflow: visible; }
+:root[data-exportando] .barra,
+:root[data-exportando] .acciones,
+:root[data-exportando] .btn-barra,
+:root[data-exportando] .aviso { display: none; }
+:root[data-exportando] .principal { display: block; width: max-content; min-height: 0; }
+:root[data-exportando] .tablon {
+  display: grid;
+  overflow: visible;
+  width: var(--exp-ancho);
+  height: var(--exp-alto);
+}

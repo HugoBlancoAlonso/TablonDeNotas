@@ -73,7 +73,16 @@ public record ResultadosBusqueda(string Consulta, List<ResultadoBusqueda> Result
 /// <summary>
 /// Datos de "ajustes.guardar". Solo trae los campos que han cambiado: los que vienen vacíos se dejan como estaban.
 /// </summary>
-public record CambioAjustes(string? Tema = null, string? Estilo = null, bool? BarraOculta = null);
+public record CambioAjustes(string? Tema = null, string? Estilo = null, bool? BarraOculta = null, bool? CerrarABandeja = null);
+
+/// <summary>Datos de "tablon.exportar": en qué formato ("png" o "pdf") y cómo se llama el tablón.</summary>
+public record PedirExportar(string Formato, string? Nombre = null);
+
+/// <summary>Datos de "exportar.medidas": el tamaño en píxeles del tablón preparado, o un error si no se puede exportar.</summary>
+public record MedidasExport(int Ancho = 0, int Alto = 0, string? Error = null);
+
+/// <summary>Datos de "copia.resultado": el texto que la página muestra al terminar de exportar o importar.</summary>
+public record ResultadoCopia(bool Ok, string Mensaje);
 
 /// <summary>Datos de "ventana.tema": la página avisa del tema que se está viendo, para ajustar la ventana de Windows.</summary>
 public record TemaAplicado(bool Oscuro);
@@ -111,6 +120,15 @@ public static class TipoMensaje
     public const string ListaNotas = "lista.notas";
     public const string NotaRestaurada = "nota.restaurada";
     public const string NotasResultados = "notas.resultados";
+    public const string CopiaExportar = "copia.exportar";  // elegir dónde guardar la copia y guardarla
+    public const string CopiaImportar = "copia.importar";  // elegir un archivo de copia e importarlo
+    public const string TablonExportar = "tablon.exportar";  // pedir exportar el tablón abierto a imagen o PDF
+    public const string ExportarMedidas = "exportar.medidas"; // la página responde con el tamaño del tablón ya preparado
+    public const string NotaNueva = "nota.nueva";          // crear una nota (desde el menú del icono de la bandeja)
+    public const string CopiaResultado = "copia.resultado"; // C# -> JS: cómo ha ido (ver ResultadoCopia)
+    public const string ExportarPreparar = "exportar.preparar";   // C# -> JS: deja el tablón listo para capturarlo
+    public const string ExportarTerminar = "exportar.terminar";   // C# -> JS: vuelve a la vista normal
+    public const string ExportarResultado = "exportar.resultado"; // C# -> JS: cómo ha ido (ver ResultadoCopia)
     public const string NotaDestacar = "nota.destacar";    // abrir el tablón de una nota y señalarla (al pulsar un aviso)
     public const string Error = "error";
 }

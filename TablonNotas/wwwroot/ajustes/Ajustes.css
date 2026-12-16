@@ -63,3 +63,24 @@
   font: inherit;
   font-size: 12px;
 }
+
+.ajuste-casilla { display: flex; align-items: flex-start; gap: 10px; cursor: pointer; }
+.ajuste-casilla input { margin: 3px 0 0; accent-color: var(--acento); }
+.ajuste-casilla small { display: block; margin-top: 2px; color: var(--suave); }
+
+.ajuste-botones { display: flex; gap: 8px; }
+.btn-secundario {
+  padding: 7px 16px;
+  border: 1px solid var(--borde);
+  border-radius: var(--radio-control);
+  background: var(--fondo);
+  color: var(--texto);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.btn-secundario:hover { background: var(--activo); }
+.btn-secundario:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
+.ajuste-estado { margin: 10px 0 0; font-weight: 600; }
+.ajuste-estado:empty { display: none; }
+.ajuste-estado[data-error="true"] { color: var(--peligro-texto); }
