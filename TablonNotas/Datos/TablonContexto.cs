@@ -7,6 +7,12 @@ namespace TablonNotas.Datos;
 /// <summary>La base de datos de la app: un archivo SQLite con las tablas Tablones y Notas.</summary>
 public class TablonContexto : DbContext
 {
+    // Constructor que usa la inyección de dependencias: las opciones (SQLite y la ruta) llegan desde App.xaml.cs
+    public TablonContexto(DbContextOptions<TablonContexto> opciones) : base(opciones) { }
+
+    // Constructor sin parámetros: lo usan las herramientas de migraciones (Add-Migration, Update-Database)
+    public TablonContexto() { }
+
     public DbSet<Tablon> Tablones => Set<Tablon>();
     public DbSet<Nota> Notas => Set<Nota>();
 
@@ -21,8 +27,15 @@ public class TablonContexto : DbContext
         return System.IO.Path.Combine(carpeta, "tablon.db");
     }
 
-    protected override void OnConfiguring(DbContextOptionsBuilder opciones)
+    /// <summary>Cómo se conecta a la base de datos. Lo comparten la app (App.xaml.cs) y las migraciones.</summary>
+    public static void Configurar(DbContextOptionsBuilder opciones)
         => opciones.UseSqlite($"Data Source={RutaBase}");
+
+    protected override void OnConfiguring(DbContextOptionsBuilder opciones)
+    {
+        // Si la inyección de dependencias ya lo configuró, no se toca; si no (migraciones), se configura aquí
+        if (!opciones.IsConfigured) Configurar(opciones);
+    }
 
     // SQLite no guarda la zona horaria de las fechas: al leerlas se marcan como UTC,
     // así JavaScript recibe "2026-11-05T10:24:00Z" y las convierte bien a la hora local.

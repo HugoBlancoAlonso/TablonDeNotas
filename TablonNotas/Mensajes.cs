@@ -81,6 +81,9 @@ public record TemaAplicado(bool Oscuro);
 public record ErrorPuente(string Mensaje);
 
 /// <summary>Nombres de los tipos de mensaje, para no escribirlos a mano en dos sitios.</summary>
+/// <summary>Un aviso de JavaScript para el registro. Nivel: "error", "warn" o "info".</summary>
+public record EntradaRegistro(string Nivel, string Mensaje);
+
 public static class TipoMensaje
 {
     // JavaScript -> C#
@@ -99,6 +102,7 @@ public static class TipoMensaje
     public const string TablonCrear = "tablon.crear";
     public const string TablonRenombrar = "tablon.renombrar";
     public const string TablonEliminar = "tablon.eliminar";
+    public const string RegistroJs = "registro.js";        // un error de JavaScript, para apuntarlo en el archivo de registro
 
     // C# -> JavaScript
     public const string TablonCargar = "tablon.cargar";

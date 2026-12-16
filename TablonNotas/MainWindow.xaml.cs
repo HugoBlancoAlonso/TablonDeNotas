@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Windows;
 using System.Windows.Interop;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Win32;
 using TablonNotas.Datos;
@@ -16,15 +17,29 @@ public partial class MainWindow : Window
     // Las notas de la papelera se borran para siempre pasado este tiempo
     private const int DiasEnPapelera = 30;
 
-    private readonly NotaServicio _notas = new();
-    private readonly TablonServicio _tablones = new();
-    private readonly AjustesServicio _ajustes = new();
+    // Los servicios llegan por el constructor: los crea y les da lo que necesitan App.xaml.cs (inyección de dependencias)
+    private readonly IDbContextFactory<TablonContexto> _fabrica;
+    private readonly NotaServicio _notas;
+    private readonly TablonServicio _tablones;
+    private readonly AjustesServicio _ajustes;
+    private readonly ILogger<MainWindow> _log;
 
     // Tablón que está abierto en la página
     private string _tablonActivo = "";
 
-    public MainWindow()
+    public MainWindow(
+        IDbContextFactory<TablonContexto> fabrica,
+        NotaServicio notas,
+        TablonServicio tablones,
+        AjustesServicio ajustes,
+        ILogger<MainWindow> log)
     {
+        _fabrica = fabrica;
+        _notas = notas;
+        _tablones = tablones;
+        _ajustes = ajustes;
+        _log = log;
+
         InitializeComponent();
         Loaded += MainWindow_Loaded;
     }
@@ -35,7 +50,7 @@ public partial class MainWindow : Window
         {
             // Crea la base de datos, o la actualiza, si hace falta. Así la app funciona también
             // en un ordenador donde nunca se ha ejecutado Update-Database.
-            await using (var db = new TablonContexto())
+            await using (var db = await _fabrica.CreateDbContextAsync())
             {
                 await db.Database.MigrateAsync();
             }
@@ -61,9 +76,11 @@ public partial class MainWindow : Window
                 "app.local", carpetaWeb, CoreWebView2HostResourceAccessKind.Allow);
 
             Navegador.CoreWebView2.Navigate("https://app.local/index.html");
+            _log.LogInformation("Ventana iniciada (base de datos: {Ruta})", TablonContexto.RutaBase);
         }
         catch (Exception ex)
         {
+            _log.LogCritical(ex, "No se pudo iniciar la aplicación");
             MessageBox.Show($"No se pudo iniciar la aplicación:\n\n{ex.Message}", "Tablón de notas",
                 MessageBoxButton.OK, MessageBoxImage.Error);
             Close();
@@ -269,6 +286,16 @@ public partial class MainWindow : Window
                         break;
                     }
 
+                // ----- Registro -----
+                case TipoMensaje.RegistroJs:
+                    {
+                        var datos = mensaje.Datos.Deserialize<EntradaRegistro>(PuenteJson.Opciones);
+                        if (datos is null) break;
+                        var nivel = datos.Nivel switch { "error" => LogLevel.Error, "warn" => LogLevel.Warning, _ => LogLevel.Information };
+                        _log.Log(nivel, "[JavaScript] {Mensaje}", datos.Mensaje);
+                        break;
+                    }
+
                 // ----- Búsqueda -----
                 case TipoMensaje.NotasBuscar:
                     {
@@ -331,6 +358,7 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             Debug.WriteLine($"[JS -> C#] error: {ex}");
+            _log.LogError(ex, "Error al procesar un mensaje de la página");
             EnviarAJs(TipoMensaje.Error, new ErrorPuente(ex.Message));
         }
     }

@@ -1,4 +1,5 @@
 // Punto de entrada de la app: carga el tablón, la barra lateral y el editor de notas y se conecta con C#.
+import "./registro.js"; // el primero, para atrapar también los errores de los demás
 import { cargarTablon, restaurarNota } from "./tablon.js";
 import "./editor/editor.js";
 import "./barra.js";

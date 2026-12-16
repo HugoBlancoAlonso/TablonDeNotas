@@ -7,19 +7,19 @@ using TablonNotas.Datos;
 namespace TablonNotas.Servicios;
 
 /// <summary>Crea, edita y borra tablones en la base de datos.</summary>
-public class TablonServicio
+public class TablonServicio(IDbContextFactory<TablonContexto> fabrica)
 {
     /// <summary>Todos los tablones, del más antiguo al más reciente.</summary>
     public async Task<List<Tablon>> ListarAsync()
     {
-        await using var db = new TablonContexto();
+        await using var db = await fabrica.CreateDbContextAsync();
         return await db.Tablones.AsNoTracking().OrderBy(t => t.Creado).ToListAsync();
     }
 
     /// <summary>La lista de tablones para la barra lateral, con el número de notas de cada uno.</summary>
     public async Task<List<TablonResumen>> ResumenesAsync()
     {
-        await using var db = new TablonContexto();
+        await using var db = await fabrica.CreateDbContextAsync();
         return await db.Tablones.AsNoTracking()
             .OrderBy(t => t.Creado)
             .Select(t => new TablonResumen(t.Id, t.Nombre, t.Notas.Count(n => n.Estado == EstadoNota.Activa)))
@@ -29,7 +29,7 @@ public class TablonServicio
     /// <summary>Un tablón con todas sus notas, o null si no existe.</summary>
     public async Task<Tablon?> ObtenerConNotasAsync(string id)
     {
-        await using var db = new TablonContexto();
+        await using var db = await fabrica.CreateDbContextAsync();
         return await db.Tablones.AsNoTracking()
             .Include(t => t.Notas.Where(n => n.Estado == EstadoNota.Activa)) // las archivadas y las de la papelera no salen en el tablón
             .FirstOrDefaultAsync(t => t.Id == id);
@@ -42,7 +42,7 @@ public class TablonServicio
         if (nombre.Length == 0)
             throw new ArgumentException("El nombre del tablón no puede estar vacío.");
 
-        await using var db = new TablonContexto();
+        await using var db = await fabrica.CreateDbContextAsync();
 
         // Si ya existe un tablón con ese identificador, se añade -2, -3...
         string baseId = Identificador(nombre);
@@ -63,7 +63,7 @@ public class TablonServicio
         if (nombre.Length == 0)
             throw new ArgumentException("El nombre del tablón no puede estar vacío.");
 
-        await using var db = new TablonContexto();
+        await using var db = await fabrica.CreateDbContextAsync();
         var tablon = await db.Tablones.FindAsync(id)
             ?? throw new InvalidOperationException($"No existe el tablón \"{id}\".");
 
@@ -74,7 +74,7 @@ public class TablonServicio
     /// <summary>Borra el tablón y, con él, todas sus notas.</summary>
     public async Task EliminarAsync(string id)
     {
-        await using var db = new TablonContexto();
+        await using var db = await fabrica.CreateDbContextAsync();
         var tablon = await db.Tablones.FindAsync(id);
         if (tablon is null) return;
 

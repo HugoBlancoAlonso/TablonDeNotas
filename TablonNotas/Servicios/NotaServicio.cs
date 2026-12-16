@@ -7,7 +7,7 @@ using TablonNotas.Datos;
 namespace TablonNotas.Servicios;
 
 /// <summary>Crea, edita, archiva y borra notas en la base de datos.</summary>
-public class NotaServicio
+public class NotaServicio(IDbContextFactory<TablonContexto> fabrica)
 {
     // Solo una operación de escritura a la vez, y en el orden en que llegaron:
     // así, dos guardados seguidos de la misma nota no se pisan.
@@ -21,7 +21,7 @@ public class NotaServicio
         await _cerrojo.WaitAsync();
         try
         {
-            await using var db = new TablonContexto();
+            await using var db = await fabrica.CreateDbContextAsync();
 
             if (!await db.Tablones.AnyAsync(t => t.Id == datos.TablonId))
                 throw new InvalidOperationException($"No existe el tablón \"{datos.TablonId}\".");
@@ -60,7 +60,7 @@ public class NotaServicio
         await _cerrojo.WaitAsync();
         try
         {
-            await using var db = new TablonContexto();
+            await using var db = await fabrica.CreateDbContextAsync();
             var nota = await db.Notas.FindAsync(id)
                 ?? throw new InvalidOperationException("La nota ya no existe.");
 
@@ -81,7 +81,7 @@ public class NotaServicio
         await _cerrojo.WaitAsync();
         try
         {
-            await using var db = new TablonContexto();
+            await using var db = await fabrica.CreateDbContextAsync();
             var nota = await db.Notas.FindAsync(id);
             if (nota is null) return;
 
@@ -103,7 +103,7 @@ public class NotaServicio
         await _cerrojo.WaitAsync();
         try
         {
-            await using var db = new TablonContexto();
+            await using var db = await fabrica.CreateDbContextAsync();
             await db.Notas.Where(n => n.Estado == EstadoNota.EnPapelera).ExecuteDeleteAsync();
         }
         finally
@@ -118,7 +118,7 @@ public class NotaServicio
         await _cerrojo.WaitAsync();
         try
         {
-            await using var db = new TablonContexto();
+            await using var db = await fabrica.CreateDbContextAsync();
             var limite = DateTime.UtcNow.AddDays(-dias);
             await db.Notas
                 .Where(n => n.Estado == EstadoNota.EnPapelera && n.CambioEstado < limite)
@@ -133,7 +133,7 @@ public class NotaServicio
     /// <summary>Las notas archivadas o las de la papelera, de todos los tablones, las más recientes primero.</summary>
     public async Task<List<NotaEnLista>> ListarAsync(EstadoNota estado)
     {
-        await using var db = new TablonContexto();
+        await using var db = await fabrica.CreateDbContextAsync();
         var filas = await db.Notas.AsNoTracking()
             .Where(n => n.Estado == estado)
             .OrderByDescending(n => n.CambioEstado)
@@ -154,7 +154,7 @@ public class NotaServicio
         string buscada = Normalizar(consulta.Trim());
         if (buscada.Length < 2) return new List<ResultadoBusqueda>();
 
-        await using var db = new TablonContexto();
+        await using var db = await fabrica.CreateDbContextAsync();
         var filas = await db.Notas.AsNoTracking()
             .Where(n => n.Estado == EstadoNota.Activa)
             .Select(n => new { Nota = n, TablonNombre = n.Tablon!.Nombre })
