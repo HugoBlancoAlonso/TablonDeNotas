@@ -1,4 +1,4 @@
-// Archivo y papelera: dos listas con las notas que ya no están en ningún tablón.
+// Todos los tablones, archivo y papelera: listas que sustituyen al tablón mientras están abiertas.
 // Mientras una de ellas está abierta, el tablón se oculta (app.dataset.modo).
 import { enviar, alRecibir } from "./puente.js";
 import { mostrarAviso } from "./aviso.js";
@@ -11,7 +11,7 @@ const barra = document.getElementById("vista-lista-barra");
 const cuerpo = document.getElementById("vista-lista-cuerpo");
 
 const DIAS_EN_PAPELERA = 30; // el mismo valor que DiasEnPapelera en MainWindow.xaml.cs
-const NOMBRES = { archivo: "Archivo", papelera: "Papelera" };
+const NOMBRES = { tablones: "Todos los tablones", archivo: "Archivo", papelera: "Papelera" };
 
 let actual = "";           // "" (se ve un tablón), "archivo", "papelera" o "busqueda"
 let consultaActual = "";   // lo que se está buscando, si actual es "busqueda"
@@ -284,4 +284,72 @@ alRecibir("tablon.cargar", () => {
   const id = notaPendiente;
   notaPendiente = "";
   setTimeout(() => destacarNota(id), 80); // cuando el tablón ya se ha dibujado y se ve
+});
+
+// ---------- Todos los tablones ----------
+function fechaCorta(iso) {
+  return iso ? new Date(iso).toLocaleDateString("es-ES", { day: "numeric", month: "short", year: "numeric" }) : "—";
+}
+
+// Cada tablón se queda con un color según su posición en la lista
+const COLORES_TABLON = ["amarilla", "azul", "verde", "coral", "lila", "naranja", "turquesa", "rosa", "celeste", "lima"];
+
+function crearTarjetaTablon(t, indice) {
+  const tarjeta = document.createElement("article");
+  tarjeta.className = "tarjeta-tablon nota--" + COLORES_TABLON[indice % COLORES_TABLON.length];
+  tarjeta.dataset.id = t.id;
+  tarjeta.tabIndex = 0;
+  tarjeta.addEventListener("click", () => enviar("tablon.abrir", { id: t.id }));
+  tarjeta.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      enviar("tablon.abrir", { id: t.id });
+    }
+  });
+
+  const info = document.createElement("div");
+  info.className = "tarjeta-info";
+  const nombre = document.createElement("h2");
+  nombre.className = "tarjeta-titulo";
+  nombre.textContent = t.nombre;
+  const pie = document.createElement("p");
+  pie.className = "tarjeta-meta";
+  pie.textContent = t.notas === 0 ? "Sin notas" : t.notas === 1 ? "1 nota" : t.notas + " notas";
+  const fechas = document.createElement("p");
+  fechas.className = "tarjeta-fechas";
+  fechas.append(
+    "Creado: " + fechaCorta(t.creado),
+    document.createElement("br"),
+    "Modificado: " + fechaCorta(t.modificado)
+  );
+  info.append(nombre, pie, fechas);
+
+  tarjeta.append(info);
+  return tarjeta;
+}
+
+function pintarTablones(tablones) {
+  const total = tablones.reduce((suma, t) => suma + t.notas, 0);
+  meta.textContent =
+    (tablones.length === 1 ? "1 tablón" : tablones.length + " tablones") +
+    " · " + (total === 1 ? "1 nota" : total + " notas");
+  const texto = document.createElement("p");
+  texto.textContent = "Pulsa un tablón para abrirlo.";
+  barra.replaceChildren(texto);
+  if (tablones.length === 0) {
+    const vacio = document.createElement("p");
+    vacio.className = "vista-lista-vacia";
+    vacio.textContent = "Todavía no hay tablones. Crea uno desde la barra lateral.";
+    cuerpo.replaceChildren(vacio);
+    return;
+  }
+  const rejilla = document.createElement("div");
+  rejilla.className = "rejilla-tablones";
+  rejilla.append(...tablones.map(crearTarjetaTablon));
+  cuerpo.replaceChildren(rejilla);
+}
+
+// La lista llega al abrir la pantalla y cada vez que cambia algo (crear, renombrar, borrar, notas nuevas)
+alRecibir("tablones.lista", (datos) => {
+  if (actual === "tablones") pintarTablones(datos.tablones);
 });

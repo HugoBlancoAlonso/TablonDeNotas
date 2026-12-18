@@ -220,9 +220,9 @@ body {
    Siempre visibles pero discretas; se marcan al pasar el ratón y con el color de acento al arrastrarlas.
    Para cambiar el grosor: el de la barra es (width - 2 x border) = 13 - 8 = 5 px.
    (No se usa scrollbar-width ni scrollbar-color: con ellas el navegador ignora estos estilos.) */
-*::-webkit-scrollbar { width: 12px; height: 12px; }
+*::-webkit-scrollbar { width: 13px; height: 13px; }
 *::-webkit-scrollbar-track {
-  margin: 3px;
+  margin: 4px;
   border-radius: 999px;
   background: color-mix(in srgb, var(--texto) 5%, transparent);
 }
@@ -575,6 +575,32 @@ body {
 }
 .tarjeta-acciones .btn-vista.peligro { color: var(--peligro-texto); }
 .btn-vista[data-confirmar] { background: var(--peligro); border-color: var(--peligro); color: #fff; }
+
+/* ---------- Todos los tablones ---------- */
+.rejilla-tablones {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, 190px);
+  gap: 16px;
+}
+.tarjeta-tablon {
+  aspect-ratio: 1 / 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: 18px;
+  background: var(--color, var(--nota-amarilla));
+  color: var(--nota-texto);
+  border: var(--borde-nota) solid var(--nota-borde-color);
+  border-radius: var(--radio-nota);
+  box-shadow: var(--nota-sombra);
+  cursor: pointer;
+  transition: transform 0.15s ease;
+}
+.tarjeta-tablon:hover { transform: translateY(-3px); }
+.tarjeta-tablon:focus-visible { outline: 2px solid var(--acento); outline-offset: 3px; }
+.tarjeta-tablon .tarjeta-titulo { font-size: 20px; overflow-wrap: anywhere; }
+.tarjeta-tablon .tarjeta-meta { color: var(--nota-suave); }
+.tarjeta-fechas { margin: 10px 0 0; font-size: 12px; line-height: 1.5; color: var(--nota-suave); }
 
 /* ---------- Búsqueda ---------- */
 mark {

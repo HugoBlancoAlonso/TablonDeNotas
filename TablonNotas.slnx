@@ -1,3 +1,4 @@
 <Solution>
+  <Project Path="TablonNotas.Pruebas/TablonNotas.Pruebas.csproj" Id="4a6b2edc-6713-487e-9fe6-b4fd3ad987f5" />
   <Project Path="TablonNotas/TablonNotas.csproj" />
 </Solution>

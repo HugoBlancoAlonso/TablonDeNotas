@@ -459,7 +459,8 @@ public partial class MainWindow : Window
                         var datos = mensaje.Datos.Deserialize<PedirLista>(PuenteJson.Opciones);
                         if (datos is null) break;
                         Debug.WriteLine($"[JS -> C#] lista.pedir: {datos.Vista}");
-                        await EnviarListaNotasAsync(datos.Vista);
+                        if (datos.Vista == "tablones") await EnviarListaTablonesAsync(); // Todos los tablones
+                        else await EnviarListaNotasAsync(datos.Vista);
                         break;
                     }
 

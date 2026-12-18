@@ -27,24 +27,34 @@ public class Ajustes
 /// <summary>Lee y guarda los ajustes en un archivo JSON.</summary>
 public class AjustesServicio
 {
-    private static readonly string Carpeta = System.IO.Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "TablonNotas");
-    private static readonly string Ruta = System.IO.Path.Combine(Carpeta, "ajustes.json");
+    private static readonly string RutaPorDefecto = System.IO.Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "TablonNotas", "ajustes.json");
 
     // camelCase en el archivo (tema, estilo, barraOculta...) y con sangría para poder leerlo a mano
     private static readonly JsonSerializerOptions Opciones = new(JsonSerializerDefaults.Web) { WriteIndented = true };
 
     private readonly SemaphoreSlim _cerrojo = new(1, 1);
+    private readonly string _ruta;
+
+    /// <summary>Usa el archivo de siempre: %LocalAppData%\TablonNotas\ajustes.json</summary>
+    public AjustesServicio() : this(RutaPorDefecto) { }
+
+    /// <summary>Usa otro archivo. Solo lo emplean las pruebas (el proyecto de pruebas ve los miembros internal).</summary>
+    internal AjustesServicio(string ruta)
+    {
+        _ruta = ruta;
+        Actuales = Cargar(ruta);
+    }
 
     /// <summary>Los ajustes actuales, ya leídos del archivo (o los valores por defecto si no existe).</summary>
-    public Ajustes Actuales { get; private set; } = Cargar();
+    public Ajustes Actuales { get; private set; }
 
-    private static Ajustes Cargar()
+    private static Ajustes Cargar(string ruta)
     {
         try
         {
-            if (!File.Exists(Ruta)) return new Ajustes();
-            var ajustes = JsonSerializer.Deserialize<Ajustes>(File.ReadAllText(Ruta), Opciones) ?? new Ajustes();
+            if (!File.Exists(ruta)) return new Ajustes();
+            var ajustes = JsonSerializer.Deserialize<Ajustes>(File.ReadAllText(ruta), Opciones) ?? new Ajustes();
 
             // Si alguien ha editado el archivo a mano y ha puesto un valor raro, se vuelve al de por defecto
             if (ajustes.Tema is not ("claro" or "oscuro" or "sistema")) ajustes.Tema = "sistema";
@@ -95,13 +105,13 @@ public class AjustesServicio
         await _cerrojo.WaitAsync();
         try
         {
-            Directory.CreateDirectory(Carpeta);
+            Directory.CreateDirectory(System.IO.Path.GetDirectoryName(_ruta)!);
             string json = JsonSerializer.Serialize(Actuales, Opciones);
 
             // Se escribe en un archivo temporal y luego se sustituye: si algo falla a medias, no queda un archivo roto
-            string temporal = Ruta + ".tmp";
+            string temporal = _ruta + ".tmp";
             await File.WriteAllTextAsync(temporal, json);
-            File.Move(temporal, Ruta, overwrite: true);
+            File.Move(temporal, _ruta, overwrite: true);
         }
         finally
         {

@@ -51,8 +51,8 @@ public record TablonNuevo(string Nombre);
 /// <summary>Datos de "tablon.renombrar".</summary>
 public record TablonRenombrado(string Id, string Nombre);
 
-/// <summary>Un tablón en la lista de la barra lateral.</summary>
-public record TablonResumen(string Id, string Nombre, int Notas);
+/// <summary>Un tablón en la lista de la barra lateral. Creado y Modificado son fechas ISO 8601 en UTC.</summary>
+public record TablonResumen(string Id, string Nombre, int Notas, string Creado, string Modificado);
 
 /// <summary>Datos de "tablones.lista": todos los tablones y cuál está abierto.</summary>
 public record ListaTablones(List<TablonResumen> Tablones, string Activo);

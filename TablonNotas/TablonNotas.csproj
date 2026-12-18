@@ -39,4 +39,8 @@
 	  <Using Remove="System.Drawing" />
   </ItemGroup>
 
+  <ItemGroup>
+	  <InternalsVisibleTo Include="TablonNotas.Pruebas" />
+  </ItemGroup>
+
 </Project>

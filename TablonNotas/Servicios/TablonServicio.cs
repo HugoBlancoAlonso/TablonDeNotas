@@ -20,10 +20,24 @@ public class TablonServicio(IDbContextFactory<TablonContexto> fabrica)
     public async Task<List<TablonResumen>> ResumenesAsync()
     {
         await using var db = await fabrica.CreateDbContextAsync();
-        return await db.Tablones.AsNoTracking()
+        var filas = await db.Tablones.AsNoTracking()
             .OrderBy(t => t.Creado)
-            .Select(t => new TablonResumen(t.Id, t.Nombre, t.Notas.Count(n => n.Estado == EstadoNota.Activa)))
+            .Select(t => new
+            {
+                t.Id,
+                t.Nombre,
+                t.Creado,
+                Activas = t.Notas.Count(n => n.Estado == EstadoNota.Activa),
+                Cambios = t.Notas.Select(n => n.Modificada).ToList()
+            })
             .ToListAsync();
+
+        // Última modificación: la de la nota que se tocó más tarde (o la creación del tablón si no tiene notas)
+        return filas.Select(f => new TablonResumen(
+            f.Id, f.Nombre, f.Activas,
+            DateTime.SpecifyKind(f.Creado, DateTimeKind.Utc).ToString("o"),
+            DateTime.SpecifyKind(f.Cambios.Count > 0 && f.Cambios.Max() > f.Creado ? f.Cambios.Max() : f.Creado, DateTimeKind.Utc).ToString("o")
+        )).ToList();
     }
 
     /// <summary>Un tablón con todas sus notas, o null si no existe.</summary>
