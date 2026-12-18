@@ -90,7 +90,7 @@ public class TablonServicioPruebas : IDisposable
     [Fact]
     public async Task No_se_puede_eliminar_el_ultimo_tablon()
     {
-        // Esta es la regla de la versión 1. En la v2 está previsto poder borrar todos los tablones:
+        // Esta es la regla de la versión 1 (cuenta solo los tablones que no están en la papelera). En la v2 está previsto poder borrar todos los tablones:
         // cuando se cambie, esta prueba tendrá que cambiar con ella.
         await Assert.ThrowsAsync<InvalidOperationException>(() => _tablones.EliminarAsync(BaseDePrueba.TablonInicial));
     }
@@ -106,7 +106,7 @@ public class TablonServicioPruebas : IDisposable
     }
 
     [Fact]
-    public async Task Eliminar_un_tablon_borra_tambien_sus_notas()
+    public async Task Eliminar_un_tablon_lo_envia_a_la_papelera_con_sus_notas()
     {
         var otro = await _tablones.CrearAsync("Otro");
         await _notas.GuardarAsync(Ejemplos.Datos("en-otro", tablon: otro.Id));
@@ -114,8 +114,132 @@ public class TablonServicioPruebas : IDisposable
 
         await _tablones.EliminarAsync(otro.Id);
 
+        // Las notas siguen en la base de datos, tal como estaban
+        Assert.NotNull(_base.LeerNota("en-otro"));
+        Assert.Equal(EstadoNota.Activa, _base.LeerNota("en-otro")!.Estado);
+        Assert.NotNull(_base.LeerNota("en-inicial"));
+        // Y el tablón sale de la lista normal y entra en la de la papelera
+        Assert.DoesNotContain(await _tablones.ListarAsync(), t => t.Id == otro.Id);
+        var eliminados = await _tablones.ListarEliminadosAsync();
+        var eliminado = Assert.Single(eliminados);
+        Assert.Equal(otro.Id, eliminado.Id);
+        Assert.Equal(1, eliminado.Notas);
+    }
+
+    [Fact]
+    public async Task Un_tablon_en_la_papelera_no_sale_ni_se_puede_abrir()
+    {
+        var otro = await _tablones.CrearAsync("Otro");
+        await _tablones.EliminarAsync(otro.Id);
+
+        Assert.Null(await _tablones.ObtenerConNotasAsync(otro.Id));
+        Assert.DoesNotContain(await _tablones.ResumenesAsync(), r => r.Id == otro.Id);
+    }
+
+    [Fact]
+    public async Task No_se_puede_eliminar_el_ultimo_tablon_aunque_haya_otros_en_la_papelera()
+    {
+        var otro = await _tablones.CrearAsync("Otro");
+        await _tablones.EliminarAsync(otro.Id);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => _tablones.EliminarAsync(BaseDePrueba.TablonInicial));
+    }
+
+    [Fact]
+    public async Task Restaurar_devuelve_el_tablon_con_todas_sus_notas()
+    {
+        var otro = await _tablones.CrearAsync("Otro");
+        await _notas.GuardarAsync(Ejemplos.Datos("en-otro", tablon: otro.Id));
+        await _tablones.EliminarAsync(otro.Id);
+
+        await _tablones.RestaurarAsync(otro.Id);
+
+        Assert.Empty(await _tablones.ListarEliminadosAsync());
+        var tablon = await _tablones.ObtenerConNotasAsync(otro.Id);
+        Assert.NotNull(tablon);
+        Assert.Single(tablon.Notas);
+    }
+
+    [Fact]
+    public async Task Eliminar_para_siempre_borra_el_tablon_y_sus_notas()
+    {
+        var otro = await _tablones.CrearAsync("Otro");
+        await _notas.GuardarAsync(Ejemplos.Datos("en-otro", tablon: otro.Id));
+        await _notas.GuardarAsync(Ejemplos.Datos("en-inicial"));
+        await _tablones.EliminarAsync(otro.Id);
+
+        await _tablones.EliminarParaSiempreAsync(otro.Id);
+
         Assert.Null(_base.LeerNota("en-otro"));
         Assert.NotNull(_base.LeerNota("en-inicial"));
+        Assert.Empty(await _tablones.ListarEliminadosAsync());
+    }
+
+    [Fact]
+    public async Task Eliminar_para_siempre_un_tablon_que_no_esta_en_la_papelera_falla()
+    {
+        var otro = await _tablones.CrearAsync("Otro");
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => _tablones.EliminarParaSiempreAsync(otro.Id));
+        Assert.Contains(await _tablones.ListarAsync(), t => t.Id == otro.Id);
+    }
+
+    [Fact]
+    public async Task Vaciar_la_papelera_borra_los_tablones_eliminados_y_deja_los_demas()
+    {
+        var a = await _tablones.CrearAsync("A");
+        var b = await _tablones.CrearAsync("B");
+        await _notas.GuardarAsync(Ejemplos.Datos("en-a", tablon: a.Id));
+        await _notas.GuardarAsync(Ejemplos.Datos("en-b", tablon: b.Id));
+        await _tablones.EliminarAsync(a.Id);
+
+        await _tablones.VaciarPapeleraAsync();
+
+        Assert.Null(_base.LeerNota("en-a"));
+        Assert.NotNull(_base.LeerNota("en-b"));
+        Assert.Contains(await _tablones.ListarAsync(), t => t.Id == b.Id);
+    }
+
+    [Fact]
+    public async Task Purgar_solo_borra_los_tablones_que_llevan_mas_de_los_dias_indicados()
+    {
+        var viejo = await _tablones.CrearAsync("Viejo");
+        var reciente = await _tablones.CrearAsync("Reciente");
+        await _notas.GuardarAsync(Ejemplos.Datos("en-viejo", tablon: viejo.Id));
+        await _tablones.EliminarAsync(viejo.Id);
+        await _tablones.EliminarAsync(reciente.Id);
+
+        // Se hace "viejo" hace 40 días
+        using (var db = _base.Contextos.CreateDbContext())
+        {
+            var t = await db.Tablones.FindAsync(viejo.Id);
+            t!.Eliminado = DateTime.UtcNow.AddDays(-40);
+            await db.SaveChangesAsync();
+        }
+
+        await _tablones.PurgarPapeleraAsync(30);
+
+        var quedan = await _tablones.ListarEliminadosAsync();
+        Assert.Equal(reciente.Id, Assert.Single(quedan).Id);
+        Assert.Null(_base.LeerNota("en-viejo"));
+    }
+
+    [Fact]
+    public async Task Las_notas_de_un_tablon_en_la_papelera_no_salen_en_la_busqueda_ni_en_el_archivo()
+    {
+        var otro = await _tablones.CrearAsync("Otro");
+        await _notas.GuardarAsync(Ejemplos.Datos("en-otro", tablon: otro.Id, titulo: "Zanahoria"));
+        await _notas.GuardarAsync(Ejemplos.Datos("archivada", tablon: otro.Id, titulo: "Archivada"));
+        await _notas.CambiarEstadoAsync("archivada", EstadoNota.Archivada);
+        await _tablones.EliminarAsync(otro.Id);
+
+        Assert.Empty(await _notas.BuscarAsync("zanahoria"));
+        Assert.Empty(await _notas.ListarAsync(EstadoNota.Archivada));
+
+        // Al restaurar el tablón, todo vuelve
+        await _tablones.RestaurarAsync(otro.Id);
+        Assert.Single(await _notas.BuscarAsync("zanahoria"));
+        Assert.Single(await _notas.ListarAsync(EstadoNota.Archivada));
     }
 
     [Fact]

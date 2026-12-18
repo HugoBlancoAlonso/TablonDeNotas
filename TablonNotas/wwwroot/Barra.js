@@ -143,15 +143,16 @@ function renombrar(fila, tablon) {
 function pedirBorrado(boton, tablon) {
   if (boton.dataset.confirmar) {
     enviar("tablon.eliminar", { id: tablon.id });
+    mostrarAviso("«" + tablon.nombre + "» enviado a la papelera");
     return;
   }
 
   const original = boton.innerHTML;
-  const detalle = tablon.notas === 1 ? "su nota" : "sus " + tablon.notas + " notas";
+  const detalle = tablon.notas === 0 ? "" : tablon.notas === 1 ? " con su nota" : " con sus " + tablon.notas + " notas";
   boton.dataset.confirmar = "si";
   boton.classList.add("confirmando");
   boton.textContent = "¿Seguro?";
-  boton.title = "Se borrará el tablón y " + detalle + ". Pulsa otra vez para confirmar";
+  boton.title = "Se enviará el tablón" + detalle + " a la papelera. Pulsa otra vez para confirmar";
 
   setTimeout(() => {
     if (!boton.isConnected) return;

@@ -34,15 +34,18 @@ public record PedirLista(string Vista);
 /// <summary>Una nota en la lista de archivo o de papelera.</summary>
 public record NotaEnLista(NotaDatos Nota, string TablonNombre, string CambioEstado);
 
-/// <summary>Datos de "lista.notas".</summary>
-public record ListaNotas(string Vista, List<NotaEnLista> Notas);
+/// <summary>Un tablón que está en la papelera. Eliminado es una fecha ISO 8601 en UTC.</summary>
+public record TablonEliminado(string Id, string Nombre, int Notas, string Eliminado);
+
+/// <summary>Datos de "lista.notas". Los tablones de la papelera solo vienen en la vista "papelera".</summary>
+public record ListaNotas(string Vista, List<NotaEnLista> Notas, List<TablonEliminado>? Tablones = null);
 
 /// <summary>Datos de "tablon.cargar".</summary>
 public record TablonCargado(string TablonId, string Nombre, List<NotaDatos> Notas);
 
 // ---------- Tablones ----------
 
-/// <summary>Datos de "tablon.abrir" y "tablon.eliminar".</summary>
+/// <summary>Datos de "tablon.abrir", "tablon.eliminar", "tablon.restaurar" y "tablon.eliminarDefinitivo".</summary>
 public record IdTablon(string Id);
 
 /// <summary>Datos de "tablon.crear".</summary>
@@ -111,7 +114,9 @@ public static class TipoMensaje
     public const string TablonAbrir = "tablon.abrir";
     public const string TablonCrear = "tablon.crear";
     public const string TablonRenombrar = "tablon.renombrar";
-    public const string TablonEliminar = "tablon.eliminar";
+    public const string TablonEliminar = "tablon.eliminar";                 // enviar el tablón a la papelera
+    public const string TablonRestaurar = "tablon.restaurar";               // sacarlo de la papelera
+    public const string TablonEliminarDefinitivo = "tablon.eliminarDefinitivo"; // borrarlo para siempre (solo desde la papelera)
     public const string RegistroJs = "registro.js";        // un error de JavaScript, para apuntarlo en el archivo de registro
 
     // C# -> JavaScript

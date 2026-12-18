@@ -200,6 +200,22 @@ public class CopiaServicioPruebas : IDisposable
         Assert.Equal(0, _destino.ContarNotas());
     }
 
+    [Fact]
+    public async Task Un_tablon_en_la_papelera_sigue_en_la_papelera_al_importar_la_copia()
+    {
+        var viejo = await _tablonesOrigen.CrearAsync("Viejo");
+        await _notasOrigen.GuardarAsync(Ejemplos.Datos("n1", tablon: viejo.Id));
+        await _tablonesOrigen.EliminarAsync(viejo.Id);
+
+        await _copiaOrigen.ExportarAsync(Ruta("copia.json"));
+        await _copiaDestino.ImportarAsync(await _copiaDestino.LeerAsync(Ruta("copia.json")));
+
+        var tablonesDestino = new TablonServicio(_destino.Contextos);
+        Assert.DoesNotContain(await tablonesDestino.ListarAsync(), t => t.Id == viejo.Id);
+        Assert.Equal(viejo.Id, Assert.Single(await tablonesDestino.ListarEliminadosAsync()).Id);
+        Assert.NotNull(_destino.LeerNota("n1")); // sus notas viajan con él
+    }
+
     // ---------- Ayudas ----------
 
     private static CopiaSeguridad Copia(params TablonCopia[] tablones)

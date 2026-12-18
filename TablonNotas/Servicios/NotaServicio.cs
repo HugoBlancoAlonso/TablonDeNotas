@@ -75,7 +75,8 @@ public class NotaServicio(IDbContextFactory<TablonContexto> fabrica)
         await using var db = await fabrica.CreateDbContextAsync();
         var ahora = DateTime.UtcNow;
         return await db.Notas.AsNoTracking()
-            .Where(n => n.Estado == EstadoNota.Activa && n.Recordatorio != null && !n.RecordatorioAvisado && n.Recordatorio <= ahora)
+            .Where(n => n.Estado == EstadoNota.Activa && n.Tablon!.Eliminado == null
+                        && n.Recordatorio != null && !n.RecordatorioAvisado && n.Recordatorio <= ahora)
             .OrderBy(n => n.Recordatorio)
             .ToListAsync();
     }
@@ -177,12 +178,15 @@ public class NotaServicio(IDbContextFactory<TablonContexto> fabrica)
         }
     }
 
-    /// <summary>Las notas archivadas o las de la papelera, de todos los tablones, las más recientes primero.</summary>
+    /// <summary>
+    /// Las notas archivadas o las de la papelera, de todos los tablones, las más recientes primero.
+    /// Las de un tablón que está en la papelera no salen: se ven y se recuperan con su tablón.
+    /// </summary>
     public async Task<List<NotaEnLista>> ListarAsync(EstadoNota estado)
     {
         await using var db = await fabrica.CreateDbContextAsync();
         var filas = await db.Notas.AsNoTracking()
-            .Where(n => n.Estado == estado)
+            .Where(n => n.Estado == estado && n.Tablon!.Eliminado == null)
             .OrderByDescending(n => n.CambioEstado)
             .Select(n => new { Nota = n, TablonNombre = n.Tablon!.Nombre })
             .ToListAsync();
@@ -203,7 +207,7 @@ public class NotaServicio(IDbContextFactory<TablonContexto> fabrica)
 
         await using var db = await fabrica.CreateDbContextAsync();
         var filas = await db.Notas.AsNoTracking()
-            .Where(n => n.Estado == EstadoNota.Activa)
+            .Where(n => n.Estado == EstadoNota.Activa && n.Tablon!.Eliminado == null)
             .Select(n => new { Nota = n, TablonNombre = n.Tablon!.Nombre })
             .ToListAsync();
 

@@ -92,6 +92,7 @@ public partial class MainWindow : Window
 
             // Limpia la papelera: se borran las notas que llevan en ella más de 30 días
             await _notas.PurgarPapeleraAsync(DiasEnPapelera);
+            await _tablones.PurgarPapeleraAsync(DiasEnPapelera); // y los tablones que llevan más de 30 días
 
             // La ventana ya se pinta con el tema elegido (barra de título y fondo), antes de que cargue la página
             AplicarTemaVentana(EsOscuro(_ajustes.Actuales.Tema));
@@ -344,7 +345,9 @@ public partial class MainWindow : Window
     private async Task EnviarListaNotasAsync(string vista)
     {
         var notas = await _notas.ListarAsync(EstadoDeVista(vista));
-        EnviarAJs(TipoMensaje.ListaNotas, new ListaNotas(vista, notas));
+        // La papelera también guarda los tablones eliminados
+        var tablones = vista == "papelera" ? await _tablones.ListarEliminadosAsync() : null;
+        EnviarAJs(TipoMensaje.ListaNotas, new ListaNotas(vista, notas, tablones));
     }
 
     // ---------- Tema de la ventana de Windows ----------
@@ -450,6 +453,7 @@ public partial class MainWindow : Window
 
                 case TipoMensaje.PapeleraVaciar:
                     await _notas.VaciarPapeleraAsync();
+                    await _tablones.VaciarPapeleraAsync();
                     Debug.WriteLine("[JS -> C#] papelera.vaciar -> papelera vacía");
                     await EnviarListaNotasAsync("papelera");
                     break;
@@ -563,11 +567,32 @@ public partial class MainWindow : Window
                         var datos = mensaje.Datos.Deserialize<IdTablon>(PuenteJson.Opciones);
                         if (datos is null) break;
                         await _tablones.EliminarAsync(datos.Id);
-                        Debug.WriteLine($"[JS -> C#] tablon.eliminar: {datos.Id} -> eliminado");
+                        Debug.WriteLine($"[JS -> C#] tablon.eliminar: {datos.Id} -> en la papelera");
 
                         // Si era el tablón abierto, se abre otro; si no, solo se actualiza la lista
                         if (datos.Id == _tablonActivo) await AbrirTablonAsync(await TablonInicialAsync());
                         else await EnviarListaTablonesAsync();
+                        break;
+                    }
+
+                case TipoMensaje.TablonRestaurar:
+                    {
+                        var datos = mensaje.Datos.Deserialize<IdTablon>(PuenteJson.Opciones);
+                        if (datos is null) break;
+                        await _tablones.RestaurarAsync(datos.Id);
+                        Debug.WriteLine($"[JS -> C#] tablon.restaurar: {datos.Id} -> fuera de la papelera");
+                        await EnviarListaTablonesAsync();        // vuelve a la barra lateral
+                        await EnviarListaNotasAsync("papelera"); // y desaparece de la papelera
+                        break;
+                    }
+
+                case TipoMensaje.TablonEliminarDefinitivo:
+                    {
+                        var datos = mensaje.Datos.Deserialize<IdTablon>(PuenteJson.Opciones);
+                        if (datos is null) break;
+                        await _tablones.EliminarParaSiempreAsync(datos.Id);
+                        Debug.WriteLine($"[JS -> C#] tablon.eliminarDefinitivo: {datos.Id} -> eliminado para siempre");
+                        await EnviarListaNotasAsync("papelera");
                         break;
                     }
 

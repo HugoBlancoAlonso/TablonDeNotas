@@ -13,7 +13,8 @@ public record NotaCopia(
     string Estado,                 // "Activa", "Archivada" o "EnPapelera"
     string? Modificada, string? CambioEstado, string? Recordatorio, bool RecordatorioAvisado);
 
-public record TablonCopia(string Id, string Nombre, string? Creado, List<NotaCopia>? Notas = null);
+public record TablonCopia(string Id, string Nombre, string? Creado, List<NotaCopia>? Notas = null,
+    string? Eliminado = null);   // cuándo se envió a la papelera; null si no está en ella
 
 public record CopiaSeguridad(int Version, string App, string Exportado, List<TablonCopia> Tablones);
 
@@ -45,7 +46,8 @@ public class CopiaServicio(IDbContextFactory<TablonContexto> fabrica, ILogger<Co
                 t.Notas.OrderBy(n => n.Fila).ThenBy(n => n.Col).Select(n => new NotaCopia(
                     n.Id, n.Col, n.Fila, n.Ancho, n.Alto, n.Color, n.Titulo, n.Html,
                     n.Estado.ToString(), Texto(n.Modificada), Texto(n.CambioEstado),
-                    n.Recordatorio is { } r ? Texto(r) : null, n.RecordatorioAvisado)).ToList())).ToList());
+                    n.Recordatorio is { } r ? Texto(r) : null, n.RecordatorioAvisado)).ToList(),
+                t.Eliminado is { } e ? Texto(e) : null)).ToList());
 
         // Se escribe en un archivo temporal y luego se renombra: si algo falla, no se estropea una copia anterior
         string temporal = ruta + ".tmp";
@@ -105,6 +107,7 @@ public class CopiaServicio(IDbContextFactory<TablonContexto> fabrica, ILogger<Co
                 }
                 tablon.Nombre = string.IsNullOrWhiteSpace(t.Nombre) ? t.Id : Recortar(t.Nombre.Trim(), 100);
                 if (Fecha(t.Creado) is { } creado) tablon.Creado = creado;
+                tablon.Eliminado = Fecha(t.Eliminado);
                 totalTablones++;
 
                 foreach (var n in t.Notas ?? [])

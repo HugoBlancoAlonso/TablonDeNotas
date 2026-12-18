@@ -6,14 +6,14 @@ using TablonNotas.Datos;
 
 namespace TablonNotas.Servicios;
 
-/// <summary>Crea, edita y borra tablones en la base de datos.</summary>
+/// <summary>Crea, edita y borra tablones en la base de datos. Borrar un tablón lo envía antes a la papelera.</summary>
 public class TablonServicio(IDbContextFactory<TablonContexto> fabrica)
 {
-    /// <summary>Todos los tablones, del más antiguo al más reciente.</summary>
+    /// <summary>Los tablones, del más antiguo al más reciente. Los que están en la papelera no salen.</summary>
     public async Task<List<Tablon>> ListarAsync()
     {
         await using var db = await fabrica.CreateDbContextAsync();
-        return await db.Tablones.AsNoTracking().OrderBy(t => t.Creado).ToListAsync();
+        return await db.Tablones.AsNoTracking().Where(t => t.Eliminado == null).OrderBy(t => t.Creado).ToListAsync();
     }
 
     /// <summary>La lista de tablones para la barra lateral, con el número de notas de cada uno.</summary>
@@ -21,6 +21,7 @@ public class TablonServicio(IDbContextFactory<TablonContexto> fabrica)
     {
         await using var db = await fabrica.CreateDbContextAsync();
         var filas = await db.Tablones.AsNoTracking()
+            .Where(t => t.Eliminado == null)
             .OrderBy(t => t.Creado)
             .Select(t => new
             {
@@ -40,13 +41,13 @@ public class TablonServicio(IDbContextFactory<TablonContexto> fabrica)
         )).ToList();
     }
 
-    /// <summary>Un tablón con todas sus notas, o null si no existe.</summary>
+    /// <summary>Un tablón con sus notas activas, o null si no existe o está en la papelera.</summary>
     public async Task<Tablon?> ObtenerConNotasAsync(string id)
     {
         await using var db = await fabrica.CreateDbContextAsync();
         return await db.Tablones.AsNoTracking()
             .Include(t => t.Notas.Where(n => n.Estado == EstadoNota.Activa)) // las archivadas y las de la papelera no salen en el tablón
-            .FirstOrDefaultAsync(t => t.Id == id);
+            .FirstOrDefaultAsync(t => t.Id == id && t.Eliminado == null);
     }
 
     /// <summary>Crea un tablón nuevo. Su identificador sale del nombre: "Mis viajes" -> "mis-viajes".</summary>
@@ -85,19 +86,124 @@ public class TablonServicio(IDbContextFactory<TablonContexto> fabrica)
         await db.SaveChangesAsync();
     }
 
-    /// <summary>Borra el tablón y, con él, todas sus notas.</summary>
+    /// <summary>
+    /// Envía el tablón a la papelera, con todas sus notas tal como estaban.
+    /// Se puede recuperar (RestaurarAsync) hasta que pasen los días de la papelera.
+    /// </summary>
     public async Task EliminarAsync(string id)
     {
+        await NotaServicio._cerrojo.WaitAsync();
+        try
+        {
+            await using var db = await fabrica.CreateDbContextAsync();
+            var tablon = await db.Tablones.FindAsync(id);
+            if (tablon is null || tablon.Eliminado is not null) return;
+
+            // Tiene que quedar siempre al menos un tablón fuera de la papelera
+            if (await db.Tablones.CountAsync(t => t.Eliminado == null) <= 1)
+                throw new InvalidOperationException("No se puede eliminar el último tablón.");
+
+            tablon.Eliminado = DateTime.UtcNow;
+            await db.SaveChangesAsync();
+        }
+        finally
+        {
+            NotaServicio._cerrojo.Release();
+        }
+    }
+
+    /// <summary>Los tablones que están en la papelera, el último en llegar primero.</summary>
+    public async Task<List<TablonEliminado>> ListarEliminadosAsync()
+    {
         await using var db = await fabrica.CreateDbContextAsync();
-        var tablon = await db.Tablones.FindAsync(id);
-        if (tablon is null) return;
+        var filas = await db.Tablones.AsNoTracking()
+            .Where(t => t.Eliminado != null)
+            .OrderByDescending(t => t.Eliminado)
+            .Select(t => new
+            {
+                t.Id,
+                t.Nombre,
+                Activas = t.Notas.Count(n => n.Estado == EstadoNota.Activa),
+                Eliminado = t.Eliminado!.Value
+            })
+            .ToListAsync();
 
-        // Tiene que quedar siempre al menos un tablón
-        if (await db.Tablones.CountAsync() <= 1)
-            throw new InvalidOperationException("No se puede eliminar el último tablón.");
+        return filas.Select(f => new TablonEliminado(
+            f.Id, f.Nombre, f.Activas,
+            DateTime.SpecifyKind(f.Eliminado, DateTimeKind.Utc).ToString("o"))).ToList();
+    }
 
-        db.Tablones.Remove(tablon);
-        await db.SaveChangesAsync();
+    /// <summary>Saca un tablón de la papelera: vuelve a la barra lateral con todas sus notas.</summary>
+    public async Task RestaurarAsync(string id)
+    {
+        await NotaServicio._cerrojo.WaitAsync();
+        try
+        {
+            await using var db = await fabrica.CreateDbContextAsync();
+            var tablon = await db.Tablones.FindAsync(id)
+                ?? throw new InvalidOperationException("El tablón ya no existe.");
+            tablon.Eliminado = null;
+            await db.SaveChangesAsync();
+        }
+        finally
+        {
+            NotaServicio._cerrojo.Release();
+        }
+    }
+
+    /// <summary>Borra para siempre un tablón de la papelera y todas sus notas.</summary>
+    public async Task EliminarParaSiempreAsync(string id)
+    {
+        await NotaServicio._cerrojo.WaitAsync();
+        try
+        {
+            await using var db = await fabrica.CreateDbContextAsync();
+            var tablon = await db.Tablones.FindAsync(id);
+            if (tablon is null) return;
+
+            if (tablon.Eliminado is null)
+                throw new InvalidOperationException("Solo se pueden eliminar definitivamente los tablones de la papelera.");
+
+            db.Tablones.Remove(tablon); // sus notas se borran con él
+            await db.SaveChangesAsync();
+        }
+        finally
+        {
+            NotaServicio._cerrojo.Release();
+        }
+    }
+
+    /// <summary>Borra para siempre todos los tablones de la papelera.</summary>
+    public async Task VaciarPapeleraAsync()
+    {
+        await NotaServicio._cerrojo.WaitAsync();
+        try
+        {
+            await using var db = await fabrica.CreateDbContextAsync();
+            await db.Notas.Where(n => n.Tablon!.Eliminado != null).ExecuteDeleteAsync();
+            await db.Tablones.Where(t => t.Eliminado != null).ExecuteDeleteAsync();
+        }
+        finally
+        {
+            NotaServicio._cerrojo.Release();
+        }
+    }
+
+    /// <summary>Borra para siempre los tablones que llevan en la papelera más de los días indicados.</summary>
+    public async Task PurgarPapeleraAsync(int dias)
+    {
+        await NotaServicio._cerrojo.WaitAsync();
+        try
+        {
+            await using var db = await fabrica.CreateDbContextAsync();
+            var limite = DateTime.UtcNow.AddDays(-dias);
+            await db.Notas.Where(n => n.Tablon!.Eliminado != null && n.Tablon.Eliminado < limite).ExecuteDeleteAsync();
+            await db.Tablones.Where(t => t.Eliminado != null && t.Eliminado < limite).ExecuteDeleteAsync();
+        }
+        finally
+        {
+            NotaServicio._cerrojo.Release();
+        }
     }
 
     // "Ideas de la app" -> "ideas-de-la-app" (sin tildes, en minúsculas y con guiones)

@@ -80,6 +80,9 @@ namespace TablonNotas.Migrations
                     b.Property<DateTime>("Creado")
                         .HasColumnType("TEXT");
 
+                    b.Property<DateTime?>("Eliminado")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Nombre")
                         .IsRequired()
                         .HasColumnType("TEXT");

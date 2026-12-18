@@ -156,23 +156,69 @@ function crearTarjeta(item, vista) {
   return tarjeta;
 }
 
-function pintar(vista, notas) {
-  meta.textContent = notas.length === 1 ? "1 nota" : notas.length + " notas";
+// Un tablón que está en la papelera: se recupera entero, con todas sus notas
+function crearTarjetaTablonEliminado(t) {
+  const tarjeta = document.createElement("article");
+  tarjeta.className = "tarjeta-nota nota--gris";
+  tarjeta.dataset.id = t.id;
+
+  const info = document.createElement("div");
+  info.className = "tarjeta-info";
+  const nombre = document.createElement("h2");
+  nombre.className = "tarjeta-titulo";
+  nombre.textContent = "Tablón: " + t.nombre;
+  const extracto = document.createElement("p");
+  extracto.className = "tarjeta-extracto";
+  extracto.textContent = t.notas === 0 ? "Sin notas" : t.notas === 1 ? "Con 1 nota" : "Con " + t.notas + " notas";
+  const pie = document.createElement("p");
+  pie.className = "tarjeta-meta";
+  const restantes = Math.max(0, DIAS_EN_PAPELERA - diasDesde(t.eliminado));
+  pie.textContent =
+    restantes === 0 ? "Se eliminará hoy" : restantes === 1 ? "Se eliminará mañana" : "Se eliminará en " + restantes + " días";
+  info.append(nombre, extracto, pie);
+
+  const acciones = document.createElement("div");
+  acciones.className = "tarjeta-acciones";
+  const borrar = boton("Eliminar para siempre", () =>
+    confirmar(borrar, () => enviar("tablon.eliminarDefinitivo", { id: t.id }))
+  );
+  borrar.classList.add("peligro");
+  acciones.append(
+    boton("Restaurar", () => {
+      enviar("tablon.restaurar", { id: t.id });
+      mostrarAviso("Tablón «" + t.nombre + "» restaurado");
+    }),
+    borrar
+  );
+
+  tarjeta.append(info, acciones);
+  return tarjeta;
+}
+
+function textoCantidad(n, uno, varios) {
+  return n === 1 ? "1 " + uno : n + " " + varios;
+}
+
+function pintar(vista, notas, tablones = []) {
+  const partes = [];
+  if (tablones.length > 0) partes.push(textoCantidad(tablones.length, "tablón", "tablones"));
+  if (notas.length > 0 || tablones.length === 0) partes.push(textoCantidad(notas.length, "nota", "notas"));
+  meta.textContent = partes.join(" · ");
 
   const texto = document.createElement("p");
   texto.textContent =
     vista === "papelera"
-      ? "Las notas se eliminan para siempre a los " + DIAS_EN_PAPELERA + " días."
+      ? "Las notas y los tablones se eliminan para siempre a los " + DIAS_EN_PAPELERA + " días."
       : "Las notas archivadas no salen en su tablón, pero se conservan.";
   barra.replaceChildren(texto);
 
-  if (vista === "papelera" && notas.length > 0) {
+  if (vista === "papelera" && (notas.length > 0 || tablones.length > 0)) {
     const vaciar = boton("Vaciar papelera", () => confirmar(vaciar, () => enviar("papelera.vaciar")));
     vaciar.classList.add("peligro");
     barra.append(vaciar);
   }
 
-  if (notas.length === 0) {
+  if (notas.length === 0 && tablones.length === 0) {
     const vacio = document.createElement("p");
     vacio.className = "vista-lista-vacia";
     vacio.textContent =
@@ -182,13 +228,16 @@ function pintar(vista, notas) {
     cuerpo.replaceChildren(vacio);
     return;
   }
-  cuerpo.replaceChildren(...notas.map((item) => crearTarjeta(item, vista)));
+  cuerpo.replaceChildren(
+    ...tablones.map(crearTarjetaTablonEliminado), // primero los tablones
+    ...notas.map((item) => crearTarjeta(item, vista))
+  );
 }
 
 // ---------- Mensajes de C# ----------
 alRecibir("lista.notas", (datos) => {
   if (datos.vista !== actual) return; // ha llegado tarde: ya se ha cambiado de pantalla
-  pintar(datos.vista, datos.notas);
+  pintar(datos.vista, datos.notas, datos.tablones ?? []);
 });
 
 // ---------- Resultados de la búsqueda ----------

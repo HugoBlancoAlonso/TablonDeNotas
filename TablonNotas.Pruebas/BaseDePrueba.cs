@@ -34,6 +34,14 @@ public sealed class BaseDePrueba : IDisposable
         db.SaveChanges();
     }
 
+    /// <summary>Guarda de golpe muchos tablones, con sus notas, directamente en la base (para las pruebas de carga).</summary>
+    public void PonerTablones(IEnumerable<Tablon> tablones)
+    {
+        using var db = Contextos.CreateDbContext();
+        db.Tablones.AddRange(tablones);
+        db.SaveChanges();
+    }
+
     /// <summary>Lee una nota de la base, o null si no existe.</summary>
     public Nota? LeerNota(string id)
     {
@@ -77,7 +85,15 @@ public static class Ejemplos
         string html = "<p>Texto</p>")
         => new()
         {
-            Id = id, TablonId = tablon, Col = 1, Fila = 1, Ancho = 3, Alto = 3,
-            Color = "amarilla", Titulo = titulo, Html = html, Estado = estado,
+            Id = id,
+            TablonId = tablon,
+            Col = 1,
+            Fila = 1,
+            Ancho = 3,
+            Alto = 3,
+            Color = "amarilla",
+            Titulo = titulo,
+            Html = html,
+            Estado = estado,
         };
 }
